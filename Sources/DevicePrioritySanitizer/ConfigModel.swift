@@ -231,6 +231,17 @@ struct ConfigDocument: @unchecked Sendable {
         return document
     }
 
+    /// `fallthroughWhenUnavailable` as stored; absent means the default (true).
+    var fallsThroughWhenUnavailable: Bool {
+        (raw["fallthroughWhenUnavailable"] as? Bool) ?? true
+    }
+
+    func settingFallthroughWhenUnavailable(_ value: Bool) -> ConfigDocument {
+        var document = self
+        document.raw["fallthroughWhenUnavailable"] = value
+        return document
+    }
+
     // MARK: - Save (boundary; caller handles backups/locking)
 
     func encoded() throws -> Data {

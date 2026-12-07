@@ -2,7 +2,7 @@ import Foundation
 
 let programName = "device-priority-sanitizer"
 
-let programVersion = "0.10.0"
+let programVersion = "0.11.0"
 
 func logStderr(_ message: String) {
     FileHandle.standardError.write(Data("[\(programName)] \(message)\n".utf8))
@@ -154,7 +154,8 @@ func planApply(
     engine: PriorityEngine,
     devices: [MediaDevice],
     force: Bool,
-    prioritizationEnabled: Bool = true
+    prioritizationEnabled: Bool = true,
+    lidClosed: Bool = false
 ) -> [PlannedChange] {
     Target.allCases.map { target -> PlannedChange in
         let current = source.defaultDevice(for: target)
@@ -165,7 +166,7 @@ func planApply(
         let device =
             (skippedDisabled || skippedUnmanaged || skippedExcluded)
             ? nil
-            : engine.targetDevice(target, current: current, devices: devices)
+            : engine.targetDevice(target, current: current, devices: devices, lidClosed: lidClosed)
         return PlannedChange(
             target: target,
             device: device,
@@ -451,7 +452,7 @@ func runReapply(
     let devices = source.allDevices()
     let plan = planApply(
         source: source, engine: engine, devices: devices, force: true,
-        prioritizationEnabled: prioritizationEnabled
+        prioritizationEnabled: prioritizationEnabled, lidClosed: isLidClosed()
     )
     let lines =
         renderPlan(plan, dryRun: options.dryRun)
@@ -798,7 +799,7 @@ func runCommand(
         let devices = source.allDevices()
         let plan = planApply(
             source: source, engine: engine, devices: devices, force: false,
-            prioritizationEnabled: prioritizationEnabled
+            prioritizationEnabled: prioritizationEnabled, lidClosed: isLidClosed()
         )
         let lines =
             renderPlan(plan, dryRun: options.dryRun)

@@ -167,6 +167,49 @@ func runUnitTests() {
         )
     }
 
+    run("config document toggles fallthroughWhenUnavailable and keeps unknown keys") {
+        let document = ConfigDocument(path: "/tmp/x.json", raw: ["custom": 1, "outputs": [], "inputs": []])
+        try check(document.fallsThroughWhenUnavailable, "absent key defaults to true")
+        let off = document.settingFallthroughWhenUnavailable(false)
+        try check(!off.fallsThroughWhenUnavailable, "set to false")
+        let config = try off.appConfig()
+        try check(!config.fallsThroughWhenUnavailable, "decodes into AppConfig")
+        try check(String(decoding: try off.encoded(), as: UTF8.self).contains("\"custom\""), "unknown key kept")
+    }
+
+    run("lid closed skips the built-in mic unless fall-through is disabled") {
+        func engine(fallsThrough: Bool?) throws -> PriorityEngine {
+            try PriorityEngine(
+                config: AppConfig(
+                    outputs: [],
+                    inputs: [
+                        PriorityEntry(match: "^Internal Mic$", symbol: "mic"),
+                        PriorityEntry(match: "^USB Mic$", symbol: "mic"),
+                    ],
+                    fallbackSymbol: nil,
+                    debounceMs: nil,
+                    fallthroughWhenUnavailable: fallsThrough
+                )
+            )
+        }
+        let devices = [
+            MediaDevice(
+                uid: "internal", name: "Internal Mic", transportClass: .builtIn, deviceType: nil,
+                capabilities: [.input]),
+            MediaDevice(
+                uid: "usb", name: "USB Mic", transportClass: .usb, deviceType: nil, capabilities: [.input]),
+        ]
+        try expectEqual(
+            try engine(fallsThrough: nil).targetDevice(.input, current: nil, devices: devices, lidClosed: false)?.uid,
+            "internal", "lid open keeps the top tier")
+        try expectEqual(
+            try engine(fallsThrough: nil).targetDevice(.input, current: nil, devices: devices, lidClosed: true)?.uid,
+            "usb", "lid closed falls through by default")
+        try expectEqual(
+            try engine(fallsThrough: false).targetDevice(.input, current: nil, devices: devices, lidClosed: true)?.uid,
+            "internal", "fall-through disabled keeps the strict top tier")
+    }
+
     run("current device is kept when it belongs to the winning tier") {
         // Tier 0 holds several equivalent headsets; a current member of the
         // winning tier must not be replaced by its alphabetically-first peer.

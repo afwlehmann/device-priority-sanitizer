@@ -44,6 +44,12 @@ struct AppConfig: Codable, Equatable, Sendable {
     var fallbackSymbol: FallbackSymbols?
     var debounceMs: Int?
     var manageSoundEffects: Bool? = nil
+    /// With the lid closed the built-in microphone/camera are unavailable:
+    /// `true` (default) falls through to the next-lower tier, `false` keeps
+    /// the strict top tier.
+    var fallthroughWhenUnavailable: Bool? = nil
+
+    var fallsThroughWhenUnavailable: Bool { fallthroughWhenUnavailable ?? true }
 
     var debounceInterval: TimeInterval {
         Double(debounceMs ?? 500) / 1000.0

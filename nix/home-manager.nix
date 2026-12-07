@@ -71,6 +71,7 @@ let
       fallbackSymbol = cfg.fallbackSymbol;
       debounceMs = cfg.debounceMs;
       manageSoundEffects = cfg.manageSoundEffects;
+      fallthroughWhenUnavailable = cfg.fallthroughWhenUnavailable;
     }
   );
 
@@ -319,6 +320,16 @@ in
         sets the output device, matching what changing the output device in
         System Settings does. Set to `false` to leave the effects device
         untouched, e.g. to pin alerts to a specific device.
+      '';
+    };
+
+    fallthroughWhenUnavailable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        When the laptop lid is closed the built-in microphone and camera are
+        unavailable. With `true`, auto-selection skips them and falls through
+        to the next-lower tier; with `false` the strict top tier is kept.
       '';
     };
   };
