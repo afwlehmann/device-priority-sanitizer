@@ -105,12 +105,19 @@ final class PriorityEngine: Sendable {
     /// Within the winning tier, the current device is kept when it already
     /// belongs to that tier — equivalent members of a tier (several headsets)
     /// must not churn into each other on every device-list change.
+    ///
+    /// With the lid closed the built-in microphone/camera are unusable even
+    /// when still enumerated; unless `fallthroughWhenUnavailable` is off they
+    /// are skipped so the next-lower tier wins.
     func targetDevice(
         _ target: Target,
         current: MediaDevice?,
-        devices: [MediaDevice]
+        devices: [MediaDevice],
+        lidClosed: Bool = false
     ) -> MediaDevice? {
-        let ordered = orderedManagedDevices(target, devices: devices)
+        let skipsBuiltIn = lidClosed && target != .output && config.fallsThroughWhenUnavailable
+        let usable = devices.filter { !(skipsBuiltIn && $0.transportClass == .builtIn) }
+        let ordered = orderedManagedDevices(target, devices: usable)
         for entry in entries(for: target) {
             let candidates = ordered.filter { self.matches(entry, $0.name) }
             if candidates.isEmpty { continue }

@@ -1,6 +1,17 @@
 import AppKit
 import Darwin
 import Foundation
+import IOKit
+
+/// Whether the laptop lid is closed (`AppleClamshellState` on
+/// `IOPMrootDomain`). Desktops and unreadable state report open.
+func isLidClosed() -> Bool {
+    let root = IORegistryEntryFromPath(kIOMainPortDefault, "IOService:/IOResources/IOPMrootDomain")
+    guard root != 0 else { return false }
+    defer { IOObjectRelease(root) }
+    let value = IORegistryEntryCreateCFProperty(root, "AppleClamshellState" as CFString, kCFAllocatorDefault, 0)
+    return (value?.takeRetainedValue() as? Bool) ?? false
+}
 
 // MARK: - Agent lifecycle (launchd-supervised or manually launched)
 

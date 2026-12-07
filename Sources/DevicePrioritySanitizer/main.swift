@@ -248,7 +248,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 engine: self.engine,
                 devices: self.devices,
                 force: true,
-                prioritizationEnabled: self.prioritizationEnabled
+                prioritizationEnabled: self.prioritizationEnabled,
+                lidClosed: isLidClosed()
             )
             do {
                 try performPlan(plan, on: self.source, dryRun: false)
@@ -642,7 +643,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let device = engine.targetDevice(
                 target,
                 current: source.defaultDevice(for: target),
-                devices: devices
+                devices: devices,
+                lidClosed: isLidClosed()
             )
         else { return }
         guard source.defaultDevice(for: target)?.uid != device.uid else { return }

@@ -265,6 +265,10 @@ final class ConfigWindowController: NSWindowController, NSWindowDelegate {
     private let statusLabel = NSTextField(labelWithString: "")
     private let pathLabel = NSTextField(labelWithString: "")
     private let bannerLabel = NSTextField(labelWithString: "")
+    private let fallthroughCheckbox = NSButton(
+        checkboxWithTitle:
+            "Fall through to the next device when the built-in microphone/camera is unavailable (lid closed)",
+        target: nil, action: nil)
     private let saveButton = NSButton(title: "Save", target: nil, action: nil)
     private let revertButton = NSButton(title: "Revert", target: nil, action: nil)
     private let reloadButton = NSButton(title: "Reload", target: nil, action: nil)
@@ -401,11 +405,17 @@ final class ConfigWindowController: NSWindowController, NSWindowDelegate {
         reloadButton.action = #selector(reload(_:))
         revealButton.target = self
         revealButton.action = #selector(reveal(_:))
-        [pathLabel, statusLabel, bannerLabel, saveButton, revertButton, reloadButton, revealButton]
-            .forEach { view in
-                view.translatesAutoresizingMaskIntoConstraints = false
-                bottom.addSubview(view)
-            }
+        fallthroughCheckbox.font = .systemFont(ofSize: 11)
+        fallthroughCheckbox.target = self
+        fallthroughCheckbox.action = #selector(toggleFallthrough(_:))
+        [
+            pathLabel, statusLabel, bannerLabel, fallthroughCheckbox, saveButton, revertButton, reloadButton,
+            revealButton,
+        ]
+        .forEach { view in
+            view.translatesAutoresizingMaskIntoConstraints = false
+            bottom.addSubview(view)
+        }
 
         NSLayoutConstraint.activate([
             tabView.topAnchor.constraint(equalTo: content.topAnchor, constant: 8),
@@ -416,9 +426,11 @@ final class ConfigWindowController: NSWindowController, NSWindowDelegate {
             bottom.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 12),
             bottom.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -12),
             bottom.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -10),
-            bottom.heightAnchor.constraint(equalToConstant: 56),
+            bottom.heightAnchor.constraint(equalToConstant: 78),
 
-            bannerLabel.topAnchor.constraint(equalTo: bottom.topAnchor),
+            fallthroughCheckbox.topAnchor.constraint(equalTo: bottom.topAnchor),
+            fallthroughCheckbox.leadingAnchor.constraint(equalTo: bottom.leadingAnchor),
+            bannerLabel.topAnchor.constraint(equalTo: fallthroughCheckbox.bottomAnchor, constant: 4),
             bannerLabel.leadingAnchor.constraint(equalTo: bottom.leadingAnchor),
             bannerLabel.trailingAnchor.constraint(equalTo: bottom.trailingAnchor),
 
@@ -464,6 +476,8 @@ final class ConfigWindowController: NSWindowController, NSWindowDelegate {
                 : rows(for: pane.target).isManaged
         }
         pathLabel.stringValue = configDocument.path
+        fallthroughCheckbox.state = configDocument.fallsThroughWhenUnavailable ? .on : .off
+        fallthroughCheckbox.isEnabled = editability.isEditable
         bannerLabel.stringValue = editability.banner ?? ""
         bannerLabel.isHidden = editability.banner == nil
         statusLabel.stringValue =
@@ -512,6 +526,13 @@ final class ConfigWindowController: NSWindowController, NSWindowDelegate {
             alert.informativeText = "\(error)"
             alert.runModal()
         }
+    }
+
+    @objc private func toggleFallthrough(_ sender: Any?) {
+        guard editability.isEditable else { return }
+        configDocument = configDocument.settingFallthroughWhenUnavailable(fallthroughCheckbox.state == .on)
+        isDirty = true
+        refresh()
     }
 
     @objc private func revert(_ sender: Any?) {

@@ -88,6 +88,13 @@ via plain `swiftc`.
     Menubar toggle and CLI `enable`/`disable` write the file; the CLI posts
     a distributed notification so a running agent reloads (and applies, when
     the switch turned on). Missing → enabled; corrupt → warning + enabled.
+  - **Lid-closed fall-through**: with the lid closed (`isLidClosed()`,
+    IOPMrootDomain `AppleClamshellState`) built-in input/camera devices are
+    skipped by `targetDevice(lidClosed:)`, so the next-lower tier wins.
+    Config `fallthroughWhenUnavailable` (default true; `false` = strict top
+    tier). Output is unaffected (speakers work in clamshell). Evaluated at
+    each auto/`reapply` pass; there is no lid-change listener — a lid event
+    that does not alter CoreAudio's device set is picked up on the next pass.
   - **Per-target switch**: an empty tier list *is* the "not managed" state —
     auto-selection and `reapply` skip the target, the UI shows a
     "Not auto-managed" row, and the generated Raycast `set-<target>`
@@ -164,6 +171,9 @@ renaming, or regex editor; symbols stay editable in the JSON.
   Connected devices remove instantly; they are reversible via the
   Available list. The lists re-enumerate when the window becomes key, so
   hotplugs appear without the Reload button.
+- **Global options**: a checkbox below the tabs edits
+  `fallthroughWhenUnavailable` (lid-closed fall-through, default on); it
+  follows the same Save/Revert/dirty flow and read-only rules as the tiers.
 - **Data safety**: the document is a raw JSON object (`ConfigDocument`) —
   unknown top-level keys and unknown fields on existing tiers pass through
   untouched; only the three tier arrays are rewritten. Invalid config at
