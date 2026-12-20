@@ -17,10 +17,8 @@
       git-hooks,
     }:
     let
-      systems = [
-        "aarch64-darwin"
-        "x86_64-darwin"
-      ];
+      # Apple Silicon only: the app targets arm64-apple-macos26.0 (see default.nix).
+      systems = [ "aarch64-darwin" ];
       eachSystem = nixpkgs.lib.genAttrs systems;
       pkgsFor = eachSystem (system: nixpkgs.legacyPackages.${system});
     in
@@ -164,7 +162,7 @@
                 swift-format format --parallel --in-place \
                   --configuration .swift-format $out/fixed/src/*.swift $out/fixed/tests/*.swift
                 if ! diff -ruN $out/orig $out/fixed; then
-                  echo "swift-format would reformat — run: swift-format format correctly" >&2
+                  echo "swift-format would reformat — run: swift-format format --in-place --parallel --configuration .swift-format Sources Tests" >&2
                   exit 1
                 fi
                 touch "$out"

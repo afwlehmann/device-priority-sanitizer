@@ -59,12 +59,21 @@ the quarantine flag before opening:
 xattr -d com.apple.quarantine DevicePrioritySanitizer-<version>.pkg
 ```
 
+Only remove the quarantine flag for a package you obtained from this
+repository's release page.
+
 Verify the download before installing:
 
 ```
 cd <download directory>
 shasum -a 256 -c DevicePrioritySanitizer-<version>.pkg.sha256
 ```
+
+The checksum is published next to the package by the same release job, so it
+detects a corrupted download but is **not** proof of authenticity: until the
+installer is signed and notarized with a Developer ID, trust rests on the
+GitHub release itself. If you want stronger assurance, build from source with
+Nix (`nix build .#default`) or `scripts/package-macos.sh`.
 
 The installer installs:
 

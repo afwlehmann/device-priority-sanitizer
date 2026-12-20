@@ -4,6 +4,10 @@ name: Auto-merge dependency PRs
 # PRs: Dependabot's GitHub Actions bumps and the weekly flake.lock update
 # PR (labeled `flake-update` by update-flake-lock). The PR merges once CI
 # is green.
+#
+# REQUIREMENT: this only waits for CI if `main` has branch protection with the
+# `check` and `package` jobs as *required status checks*. GitHub merges an
+# auto-merge PR immediately when no check is required, so keep that rule on.
 
 on: pull_request
 

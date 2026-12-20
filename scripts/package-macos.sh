@@ -20,6 +20,16 @@ payload="$build_dir/pkgroot"
 component_pkg="$build_dir/$program_name-$version.pkg"
 product_pkg="$dist_dir/DevicePrioritySanitizer-$version.pkg"
 
+for dir in "$build_dir" "$dist_dir"; do
+  # BUILD_DIR/DIST_DIR are overridable and wiped below: refuse anything that
+  # could be a catastrophic target.
+  case "$dir" in
+  "" | "/" | "$HOME" | "$HOME/" | "$root")
+    echo "refusing to wipe unsafe directory: '$dir'" >&2
+    exit 1
+    ;;
+  esac
+done
 rm -rf "$build_dir" "$dist_dir"
 mkdir -p "$build_dir" "$dist_dir"
 
