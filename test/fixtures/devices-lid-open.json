@@ -1,0 +1,9 @@
+{
+  "devices": [
+    { "uid": "jabra510", "name": "Jabra SPEAK 510 USB", "transport": "usb", "isOutput": true, "isInput": true },
+    { "uid": "mic", "name": "MacBook Pro Microphone", "transport": "builtIn", "isOutput": false, "isInput": true }
+  ],
+  "defaultOutput": "jabra510",
+  "defaultInput": "jabra510",
+  "lidClosed": false
+}

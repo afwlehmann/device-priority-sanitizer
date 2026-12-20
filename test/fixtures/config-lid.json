@@ -1,0 +1,9 @@
+{
+  "outputs": [],
+  "inputs": [
+    { "title": "Built-in", "match": "MacBook Pro Microphone", "symbol": "laptopcomputer" },
+    { "title": "Speaker", "match": "SPEAK 510", "symbol": "hifispeaker.fill" }
+  ],
+  "fallbackSymbol": { "output": "speaker.wave.3", "input": "mic" },
+  "debounceMs": 500
+}

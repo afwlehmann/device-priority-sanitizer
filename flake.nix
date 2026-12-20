@@ -96,6 +96,7 @@
                 Tests/DevicePrioritySanitizerTests/main.swift \
                 Tests/DevicePrioritySanitizerTests/Harness.swift \
                 Tests/DevicePrioritySanitizerTests/UnitTests.swift \
+                Tests/DevicePrioritySanitizerTests/RegressionTests.swift \
                 Sources/DevicePrioritySanitizer/Command.swift \
                 Sources/DevicePrioritySanitizer/Config.swift \
                 Sources/DevicePrioritySanitizer/ConfigModel.swift \

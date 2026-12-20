@@ -417,7 +417,9 @@ switch).
   (EX_USAGE). The optional `defaultSystemOutput` field seeds the
   sound-effects pointer; `isCamera` on a device and `defaultCamera` seed
   camera capability/current (fixtures without them still decode — audio-only
-  tables predate cameras).
+  tables predate cameras). The optional `lidClosed` field seeds
+  `DeviceSource.lidClosed()` (default open), so the lid fall-through path is
+  observable on any host (`config-lid.json`, `devices-lid-{open,closed}.json`).
 - `--menu-text` renders the dropdown as deterministic text (submenus, ✓
   markers, symbol per device, excluded-current info row).
 - `auto` (hidden) models the GUI's automatic path — list change → per-target
@@ -436,15 +438,25 @@ switch).
   (its manifest compiler links against `/usr/lib/swift`, which the sandboxed
   toolchain cannot resolve — cc-wrapper target mismatch). The harness is a
   ~60-line assertion runner (`Harness.swift`) with `ok -`/`not ok -` TAP-ish
-  output; test cases live in `UnitTests.swift`, wired in
-  `Tests/.../main.swift`. Flake check: `checks.unit`.
+  output; test cases live in `UnitTests.swift` (the original suite) and
+  `RegressionTests.swift` (apply policy, plan execution/failure isolation,
+  lid seam, `ConfigLock`, levels store, launchd labels, config limits),
+  wired in `Tests/.../main.swift`. Every Swift file the suite needs is listed
+  explicitly in `flake.nix` (`checks.unit`) — add new files there. Code that
+  only lives in `main.swift`/`AppDelegate.swift`/`ConfigWindow.swift`
+  (argument parsing, AppKit) is not compiled into the suite: argument
+  parsing is covered by bats, the AppKit UI manually. Flake check:
+  `checks.unit`.
 - **CLI integration tests** (`test/cli.bats`): drive the built binary
   headlessly against the device fixtures (`--devices` + `--dry-run`), one
   bats test per behavior; exit codes asserted against sysexits
   (64 EX_USAGE, 65 EX_DATAERR, 66 EX_NOINPUT, 3 ambiguous, 70 EX_SOFTWARE).
   The camera fixtures (`config-cameras.json`, `devices-cameras*.json`) pair
   the full audio table with four cameras (external, Continuity, built-in,
-  virtual) and three camera tiers. Flake check: `checks.cli`.
+  virtual) and three camera tiers. `setup()` points `HOME` and the
+  `DEVICE_PRIORITY_SANITIZER_{CONFIG,STATE,LEVELS}` overrides at a per-test
+  temp directory, so a developer's real state never leaks into (or out of)
+  a run. Flake check: `checks.cli`.
 - **Format**: `checks.format` verifies the Swift
   sources are a fixed point of `swift-format` (4-space indent / 120 cols via
   `.swift-format`; same gate as nixfmt for the Nix files).

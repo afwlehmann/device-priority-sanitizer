@@ -13,6 +13,16 @@ FIXTURES="${BATS_TEST_DIRNAME}/fixtures"
 
 FLAGS=(--config "${FIXTURES}/config.json" --devices "${FIXTURES}/devices.json")
 
+setup() {
+  # Never read or write the developer's real state/levels/config: every default
+  # path derives from these, so each test gets an empty private home.
+  export HOME="${BATS_TEST_TMPDIR}/home"
+  mkdir -p "${HOME}"
+  export DEVICE_PRIORITY_SANITIZER_CONFIG="${HOME}/config.json"
+  export DEVICE_PRIORITY_SANITIZER_STATE="${HOME}/state.json"
+  export DEVICE_PRIORITY_SANITIZER_LEVELS="${HOME}/levels.json"
+}
+
 @test "list marks the current device and tags excluded transports" {
   run $BIN "${FLAGS[@]}" list output
   assert_success
@@ -749,4 +759,59 @@ EOF
   assert_line_matches "^Usage: device-priority-sanitizer"
   assert_has_line "  start                         Start the app (launchd agent when installed, else launch the bundle)"
   assert_has_line "  stop                          Stop the app (boots out the launchd agent; manual instances terminate)"
+}
+
+# --- lid-closed fall-through (the lid state is fixture data, not the host's) ---
+
+@test "reapply picks the built-in microphone when the lid is open" {
+  run $BIN --config "${FIXTURES}/config-lid.json" --devices "${FIXTURES}/devices-lid-open.json" --dry-run reapply
+  assert_success
+  assert_has_line "input: would set to MacBook Pro Microphone"
+}
+
+@test "reapply skips the built-in microphone when the lid is closed" {
+  run $BIN --config "${FIXTURES}/config-lid.json" --devices "${FIXTURES}/devices-lid-closed.json" --dry-run reapply
+  assert_success
+  assert_has_line "input: unchanged (Jabra SPEAK 510 USB)"
+}
+
+@test "auto honors the fixture lid state the same way" {
+  run $BIN --config "${FIXTURES}/config-lid.json" --devices "${FIXTURES}/devices-lid-closed.json" --dry-run auto
+  assert_success
+  assert_has_line "input: unchanged (Jabra SPEAK 510 USB)"
+}
+
+# --- argument parsing and config lookup hardening ---
+
+@test "a path flag does not swallow a following flag" {
+  run $BIN --config --dry-run list output
+  assert_failure
+  assert_status 64
+}
+
+@test "-- ends option parsing so a device can be named like a flag" {
+  run $BIN "${FLAGS[@]}" --dry-run set output -- --help
+  assert_failure
+  assert_status 66
+}
+
+@test "an explicit --config that does not exist is an error, not an empty config" {
+  run $BIN --config "${BATS_TEST_TMPDIR}/missing-config.json" --devices "${FIXTURES}/devices.json" list output
+  assert_failure
+  assert_status 66
+}
+
+@test "volume save and clear refuse a fixture without --levels" {
+  run $BIN "${VOLFLAGS[@]}" volume save input
+  assert_failure
+  assert_status 64
+  run $BIN "${VOLFLAGS[@]}" volume clear input
+  assert_failure
+  assert_status 64
+}
+
+@test "tests run against a private home, never the developer's state" {
+  assert_equal "${HOME}" "${BATS_TEST_TMPDIR}/home"
+  run $BIN status
+  assert_success
 }
