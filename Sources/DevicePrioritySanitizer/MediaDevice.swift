@@ -83,6 +83,16 @@ struct MediaDevice: Hashable, Sendable {
     func supports(_ target: Target) -> Bool {
         capabilities.contains(target)
     }
+
+    /// Deterministic display/selection order: case-insensitive name, then uid —
+    /// two identically named devices must not swap places with enumeration order.
+    func precedesByName(_ other: MediaDevice) -> Bool {
+        switch name.compare(other.name, options: .caseInsensitive) {
+        case .orderedAscending: return true
+        case .orderedDescending: return false
+        case .orderedSame: return uid < other.uid
+        }
+    }
 }
 
 /// Where device state comes from: real CoreAudio + AVFoundation, or an
@@ -193,7 +203,8 @@ private func getString(
     let status = withUnsafeMutablePointer(to: &value) { pointer in
         AudioObjectGetPropertyData(id, &addr, 0, nil, &size, pointer)
     }
-    guard status == noErr, let cf = value?.takeUnretainedValue() else { return nil }
+    // CoreAudio returns these CFStrings retained (+1) — take ownership so each enumeration doesn't leak.
+    guard status == noErr, let cf = value?.takeRetainedValue() else { return nil }
     return cf as String
 }
 
@@ -268,15 +279,22 @@ final class CoreAudioDeviceSource: DeviceSource, @unchecked Sendable {
         var addr = propertyAddress(kAudioHardwarePropertyDevices)
         var size: UInt32 = 0
         let systemObject = AudioObjectID(kAudioObjectSystemObject)
-        guard AudioObjectGetPropertyDataSize(systemObject, &addr, 0, nil, &size) == noErr, size > 0 else { return [] }
+        guard AudioObjectGetPropertyDataSize(systemObject, &addr, 0, nil, &size) == noErr, size > 0 else {
+            idsByUID = [:]
+            return []
+        }
         let count = Int(size) / MemoryLayout<AudioDeviceID>.size
         var ids = [AudioDeviceID](repeating: 0, count: count)
         var readSize = size
-        guard AudioObjectGetPropertyData(systemObject, &addr, 0, nil, &readSize, &ids) == noErr else { return [] }
+        guard AudioObjectGetPropertyData(systemObject, &addr, 0, nil, &readSize, &ids) == noErr else {
+            idsByUID = [:]
+            return []
+        }
         let pairs = ids.compactMap { id in
             device(id: id).map { (device: $0, id: id) }
         }
-        idsByUID = Dictionary(uniqueKeysWithValues: pairs.map { ($0.device.uid, $0.id) })
+        // Duplicate UIDs (stale aggregates, driver glitches) must not trap: the last one wins.
+        idsByUID = Dictionary(pairs.map { ($0.device.uid, $0.id) }, uniquingKeysWith: { _, new in new })
         return pairs.map(\.device)
     }
 
@@ -416,13 +434,15 @@ final class CoreAudioDeviceSource: DeviceSource, @unchecked Sendable {
         else { return nil }
         let isOutput = channelCount(id, scope: kAudioObjectPropertyScopeOutput) > 0
         let isInput = channelCount(id, scope: kAudioObjectPropertyScopeInput) > 0
+        // A device with no channels in either direction is not an audio endpoint at all.
+        guard isOutput || isInput else { return nil }
         return MediaDevice(
             uid: uid,
             name: name,
             transportClass: transportClass(for: rawTransport),
             deviceType: nil,
             modelUID: getString(id, kAudioDevicePropertyModelUID),
-            capabilities: isOutput && isInput ? [.output, .input] : isOutput ? [.output] : [.input]
+            capabilities: Set([isOutput ? Target.output : nil, isInput ? Target.input : nil].compactMap { $0 })
         )
     }
 }

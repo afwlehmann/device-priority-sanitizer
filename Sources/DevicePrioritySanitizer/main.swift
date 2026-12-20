@@ -318,6 +318,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             logStderr("configuration window could not open — see the alert")
             return
         }
+        window.onClose = { [weak self] in self?.configWindow = nil }
         configWindow = window
         window.show()
     }
@@ -607,7 +608,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // CoreAudio drops every property listener when the service restarts.
         removeListeners()
         registerListeners()
-        reloadAndApply(initial: true)
+        // Not `initial`: auto-selection applies only on a device-set change or at
+        // agent start, so a manual pick survives a coreaudiod restart. Listeners
+        // and the menu are refreshed by the pass itself.
+        reloadAndApply(initial: false)
     }
 
     private func reloadAndApply(initial: Bool) {
@@ -758,7 +762,28 @@ func runConfigUI(_ options: Options) -> Never {
 // MARK: - Bootstrap (I/O boundary)
 
 func bootstrap(_ options: Options) throws -> (config: AppConfig, engine: PriorityEngine, source: DeviceSource) {
-    let config = try loadConfig(options.configPath)
+    try bootstrap(options, config: try loadConfig(options.configPath))
+}
+
+/// Menubar agent bootstrap: an unusable config must not kill the process —
+/// under launchd `KeepAlive` that is an endless restart loop that also rotates
+/// the log on every start. Degrade to empty tier lists (nothing is managed, so
+/// nothing is written) and keep the menu alive; *Configure Devices…* offers the
+/// backup + start-empty recovery for the broken file.
+func bootstrapAgent(_ options: Options) throws -> (config: AppConfig, engine: PriorityEngine, source: DeviceSource) {
+    do {
+        return try bootstrap(options)
+    } catch let failure as CliFailure {
+        guard case .dataInvalid = failure else { throw failure }
+        failure.lines.forEach { logStderr("error: \($0)") }
+        logStderr("error: running with empty priority lists until the configuration is fixed")
+        return try bootstrap(options, config: AppConfig(outputs: [], inputs: [], fallbackSymbol: nil, debounceMs: nil))
+    }
+}
+
+func bootstrap(
+    _ options: Options, config: AppConfig
+) throws -> (config: AppConfig, engine: PriorityEngine, source: DeviceSource) {
     let engine: PriorityEngine
     do {
         engine = try PriorityEngine(config: config)
@@ -831,7 +856,7 @@ func main() -> Never {
         if options.positional.isEmpty {
             setUpAgentLogging()
         }
-        let context = try bootstrap(options)
+        let context = options.positional.isEmpty ? try bootstrapAgent(options) : try bootstrap(options)
         guard let command = options.positional.first else {
             runGUI(
                 options: options,

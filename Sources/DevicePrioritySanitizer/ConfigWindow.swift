@@ -89,7 +89,8 @@ enum RowPayload: Sendable {
         if encoded.hasPrefix("device:") {
             self = .device(uid: String(encoded.dropFirst("device:".count)))
         } else if encoded.hasPrefix("tier:") {
-            guard let index = Int(encoded.dropFirst("tier:".count)) else { return nil }
+            // The pasteboard is writable by other processes — reject negative indices.
+            guard let index = Int(encoded.dropFirst("tier:".count)), index >= 0 else { return nil }
             self = .tier(index: index)
         } else {
             return nil
@@ -262,6 +263,11 @@ final class ConfigWindowController: NSWindowController, NSWindowDelegate {
     /// mode): `show()` is a no-op and the controller is discarded.
     private(set) var failedToOpen = false
 
+    /// Called after the window closed and the lock was released. The agent
+    /// uses it to drop its reference: a reopened window must be a fresh
+    /// controller (re-acquires the lock, reloads the document from disk).
+    var onClose: (() -> Void)?
+
     private let statusLabel = NSTextField(labelWithString: "")
     private let pathLabel = NSTextField(labelWithString: "")
     private let bannerLabel = NSTextField(labelWithString: "")
@@ -339,6 +345,8 @@ final class ConfigWindowController: NSWindowController, NSWindowDelegate {
         )
         window.title = "Device Priority Configuration"
         window.minSize = NSSize(width: 640, height: 420)
+        // The controller owns the window; AppKit must not also release it on close.
+        window.isReleasedWhenClosed = false
         super.init(window: window)
         window.delegate = self
         if !failedToOpen {
@@ -511,10 +519,13 @@ final class ConfigWindowController: NSWindowController, NSWindowDelegate {
 
     @objc private func save(_ sender: Any?) {
         do {
+            // Validate before touching the disk: a document that cannot yield an
+            // engine-compilable config must not be written and then reported as failed.
+            let validated = try configDocument.appConfig()
             try configDocument.save()
             isDirty = false
             if let onSaveApply = onSaveApply {
-                onSaveApply(try configDocument.appConfig())
+                onSaveApply(validated)
             } else {
                 DistributedNotificationCenter.default()
                     .post(name: configChangedNotificationName, object: nil)
@@ -636,6 +647,7 @@ final class ConfigWindowController: NSWindowController, NSWindowDelegate {
         if editability.isEditable {
             ConfigLock.release(configPath: configDocument.path)
         }
+        onClose?()
     }
 
     func windowDidBecomeKey(_ notification: Notification) {

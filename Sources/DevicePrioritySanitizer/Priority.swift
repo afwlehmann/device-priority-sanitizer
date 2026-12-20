@@ -86,7 +86,7 @@ final class PriorityEngine: Sendable {
         return visible.sorted { a, b in
             let (tierA, tierB) = (tier(a), tier(b))
             if tierA != tierB { return tierA < tierB }
-            return a.name.compare(b.name, options: .caseInsensitive) == .orderedAscending
+            return a.precedesByName(b)
         }
     }
 
@@ -96,7 +96,7 @@ final class PriorityEngine: Sendable {
         let extras =
             devices
             .filter { $0.supports(target) && !$0.isManaged && $0.isSelectable }
-            .sorted { $0.name.compare($1.name, options: .caseInsensitive) == .orderedAscending }
+            .sorted { $0.precedesByName($1) }
         return orderedManagedDevices(target, devices: devices) + extras
     }
 

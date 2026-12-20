@@ -95,6 +95,15 @@ func requireRealDeviceContext(_ options: Options) throws {
     }
 }
 
+/// `volume save`/`clear` against a fixture would write fixture UIDs into the
+/// user's real levels store (and poke the live agent) unless `--levels`
+/// redirects the write.
+func requireIsolatedLevelsStore(_ options: Options) throws {
+    guard options.devicesPath == nil || options.dryRun || options.levelsPath != nil else {
+        throw CliFailure.usage("--devices is a test seam; saving levels requires --levels <path> or --dry-run")
+    }
+}
+
 /// Rejects trailing positional arguments the command does not consume instead
 /// of silently ignoring them.
 func requirePositionalArguments(_ options: Options, atMost: Int, usage: String) throws {
@@ -209,15 +218,17 @@ func performPlan(
     dryRun: Bool
 ) throws {
     guard !dryRun else { return }
-    try plan.forEach { change in
-        guard let device = change.device, change.current?.uid != device.uid else { return }
+    // Every target is attempted: one failing write (e.g. the output) must not
+    // skip the independent input and camera targets. Failures surface together.
+    let failures = plan.compactMap { change -> String? in
+        guard let device = change.device, change.current?.uid != device.uid else { return nil }
         let status = source.setDefault(device, target: change.target)
         guard status == noErr else {
-            throw CliFailure.software(
-                "failed to set \(change.target.rawValue) to \(device.name): OSStatus \(status)"
-            )
+            return "failed to set \(change.target.rawValue) to \(device.name): OSStatus \(status)"
         }
+        return nil
     }
+    guard failures.isEmpty else { throw CliFailure.software(failures.joined(separator: "; ")) }
 }
 
 // MARK: - Commands (computations; effects via source; output as data)
@@ -284,7 +295,7 @@ func runList(
         let excluded =
             devices
             .filter { $0.supports(target) && !$0.isManaged }
-            .sorted { $0.name.compare($1.name, options: .caseInsensitive) == .orderedAscending }
+            .sorted { $0.precedesByName($1) }
             .map(row)
         return ["\(target.rawValue):"] + managed + excluded
     }
@@ -454,11 +465,12 @@ func runReapply(
         source: source, engine: engine, devices: devices, force: true,
         prioritizationEnabled: prioritizationEnabled, lidClosed: isLidClosed()
     )
-    let lines =
-        renderPlan(plan, dryRun: options.dryRun)
-        + planRestoreExtras(plan, source: source, dryRun: options.dryRun, levelsPath: options.levelsPath)
+    let planLines = renderPlan(plan, dryRun: options.dryRun)
+    // Switch first, restore second: a volume must never be written to a device
+    // that did not become the default, nor reported as restored after a failure.
     try performPlan(plan, on: source, dryRun: options.dryRun)
-    return CommandOutput(lines: lines)
+    let restoreLines = planRestoreExtras(plan, source: source, dryRun: options.dryRun, levelsPath: options.levelsPath)
+    return CommandOutput(lines: planLines + restoreLines)
 }
 
 func runCycle(
@@ -632,6 +644,7 @@ func runVolumeCommand(_ options: Options, source: DeviceSource) throws -> Comman
         return CommandOutput(lines: ["\(target.rawValue): volume set to \(String(format: "%.2f", level))"])
     case "save":
         try requirePositionalArguments(options, atMost: 3, usage: "volume save <output|input>")
+        try requireIsolatedLevelsStore(options)
         let target = try volumeTarget(options, subcommand: "save")
         let path = options.levelsPath ?? defaultLevelsPath()
         let current = try currentDevice(source, target: target)
@@ -663,6 +676,7 @@ func runVolumeCommand(_ options: Options, source: DeviceSource) throws -> Comman
         return CommandOutput(lines: ["\(target.rawValue): saved \(levelPercent(level))% for \(current.name)"])
     case "clear":
         try requirePositionalArguments(options, atMost: 3, usage: "volume clear <output|input>")
+        try requireIsolatedLevelsStore(options)
         let target = try volumeTarget(options, subcommand: "clear")
         let path = options.levelsPath ?? defaultLevelsPath()
         guard let current = source.defaultDevice(for: target) else {
@@ -801,11 +815,11 @@ func runCommand(
             source: source, engine: engine, devices: devices, force: false,
             prioritizationEnabled: prioritizationEnabled, lidClosed: isLidClosed()
         )
-        let lines =
-            renderPlan(plan, dryRun: options.dryRun)
-            + planRestoreExtras(plan, source: source, dryRun: options.dryRun, levelsPath: options.levelsPath)
+        let planLines = renderPlan(plan, dryRun: options.dryRun)
         try performPlan(plan, on: source, dryRun: options.dryRun)
-        return CommandOutput(lines: lines)
+        let restoreLines = planRestoreExtras(
+            plan, source: source, dryRun: options.dryRun, levelsPath: options.levelsPath)
+        return CommandOutput(lines: planLines + restoreLines)
     default:
         throw CliFailure.usage("unknown command '\(command)' — see --help")
     }
