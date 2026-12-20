@@ -303,6 +303,13 @@ codes: 64 invalid target/level/args, 66 no current device or no volume
 control, 70 write failure; `clear` without an entry is idempotent (exit 0).
 Volume commands never load the tier config.
 
+**Accessibility**: `LevelSliderControl` is a VoiceOver slider whose value
+and value description ("37 percent, saved at 50 percent") follow every
+level change, live push, and saved-tick change; it supports VoiceOver
+increment/decrement and the arrow keys (5 % steps). New user-visible
+strings use `String(localized:)` (there is no string catalog yet; the key is
+the English text).
+
 Known limitations: devices that post no volume notifications (rare) refresh
 on the next menu open instead of live; the row UI is verified manually (no
 GUI automation under the nix sandbox) — the lookup, restore, and store

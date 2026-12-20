@@ -280,11 +280,8 @@ in
         regex matched against camera names; first entry with a matching
         device wins. An empty list leaves the camera unmanaged.
 
-        The only camera ever used on this machine is the built-in
-        "FaceTime HD Camera" (verified via the AVFoundation unified log and
-        Webex media logs), so the default has a single Built-in tier; add
-        tiers for external cameras when they appear (`list camera` shows
-        names).
+        The default has a single Built-in tier matching the "FaceTime HD
+        Camera"; add tiers for external cameras (`list camera` shows names).
       '';
     };
 

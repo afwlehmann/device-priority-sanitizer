@@ -39,12 +39,21 @@ func sliderValue(forX x: CGFloat, width: CGFloat, knobRadius: CGFloat) -> Float 
 final class LevelSliderControl: NSControl {
     /// Live 0…1 level.
     var level: Float = 0 {
-        didSet { needsDisplay = true }
+        didSet {
+            needsDisplay = true
+            refreshAccessibility()
+        }
     }
     /// Stored level rendered as an accent tick; `nil` → no tick.
     var savedLevel: Float? {
-        didSet { needsDisplay = true }
+        didSet {
+            needsDisplay = true
+            refreshAccessibility()
+        }
     }
+
+    /// Keyboard / VoiceOver adjustment granularity (5 %).
+    private static let adjustStep: Float = 0.05
 
     /// True while the user is dragging the knob — external level pushes are
     /// ignored so an echoed notification cannot fight the drag.
@@ -58,6 +67,7 @@ final class LevelSliderControl: NSControl {
         setAccessibilityRole(.slider)
         setAccessibilityMinValue(0)
         setAccessibilityMaxValue(1)
+        refreshAccessibility()
     }
 
     @available(*, unavailable)
@@ -116,8 +126,44 @@ final class LevelSliderControl: NSControl {
         guard isEnabled else { return }
         let point = convert(event.locationInWindow, from: nil)
         level = sliderValue(forX: point.x, width: bounds.width, knobRadius: knobRadius)
-        setAccessibilityValue(NSNumber(value: Double(level)))
         sendAction(action, to: target)
+    }
+
+    // MARK: Accessibility and keyboard
+
+    /// Mirrors the *current* state (initial value, live pushes, drags) to
+    /// assistive tech, including the saved position the tick shows visually.
+    private func refreshAccessibility() {
+        setAccessibilityValue(NSNumber(value: Double(level)))
+        let percent = levelPercent(level)
+        var description = String(localized: "\(percent) percent")
+        if let savedLevel {
+            description += ", " + String(localized: "saved at \(levelPercent(savedLevel)) percent")
+        }
+        setAccessibilityValueDescription(description)
+    }
+
+    override func isAccessibilityElement() -> Bool { true }
+
+    override func accessibilityPerformIncrement() -> Bool { nudge(by: Self.adjustStep) }
+
+    override func accessibilityPerformDecrement() -> Bool { nudge(by: -Self.adjustStep) }
+
+    override var acceptsFirstResponder: Bool { isEnabled }
+
+    override func keyDown(with event: NSEvent) {
+        switch event.keyCode {
+        case 123, 125: _ = nudge(by: -Self.adjustStep)  // left, down
+        case 124, 126: _ = nudge(by: Self.adjustStep)  // right, up
+        default: super.keyDown(with: event)
+        }
+    }
+
+    private func nudge(by delta: Float) -> Bool {
+        guard isEnabled else { return false }
+        level = min(max(level + delta, 0), 1)
+        sendAction(action, to: target)
+        return true
     }
 }
 
