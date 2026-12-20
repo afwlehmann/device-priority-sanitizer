@@ -1,5 +1,27 @@
 import Foundation
 
+// MARK: - When auto-selection runs (pure)
+
+/// The uids of the connected devices that support each target.
+func deviceSets(_ devices: [MediaDevice]) -> [Target: Set<String>] {
+    Dictionary(
+        uniqueKeysWithValues: Target.allCases.map { target in
+            (target, Set(devices.filter { $0.supports(target) }.map(\.uid)))
+        })
+}
+
+/// The targets auto-selection must run for in this pass: all of them at agent
+/// start / config reload (`initial`), otherwise only those whose own device
+/// set changed — a manual pick persists until its target's set changes, and
+/// output, input and camera are fully independent.
+func targetsToApply(
+    previous: [Target: Set<String>],
+    current: [Target: Set<String>],
+    initial: Bool
+) -> [Target] {
+    Target.allCases.filter { initial || previous[$0] != current[$0] }
+}
+
 /// Priority selection and symbol resolution. Pure: all functions are total
 /// computations over their inputs — I/O lives in the device sources and the
 /// boundary.

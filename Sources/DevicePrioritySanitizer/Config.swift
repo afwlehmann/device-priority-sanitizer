@@ -1,5 +1,11 @@
 import Foundation
 
+extension AppConfig {
+    /// No tiers, default options: for commands that need only a device source
+    /// (`volume`, `config`) and for the agent's degraded start on a broken config.
+    static let empty = AppConfig(outputs: [], inputs: [], fallbackSymbol: nil, debounceMs: nil)
+}
+
 /// Config path resolution (reads the environment and home directory only —
 /// no file I/O; `--config` and the env override the macOS-native default).
 func defaultConfigPath() -> String {

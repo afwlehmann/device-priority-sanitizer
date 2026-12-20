@@ -17,6 +17,8 @@ via plain `swiftc`.
 │                    the config UI  │
 │ ConfigWindow.swift AppKit         │
 │                    config window  │
+│ ConfigLock.swift   flock edit     │
+│                    lock           │
 │ MediaDevice.swift  Target +       │
 │                    devices,       │
 │                    CoreAudio +    │
@@ -32,6 +34,8 @@ via plain `swiftc`.
 │ Priority.swift     pure engine    │
 │ Command.swift      CLI commands   │
 │ StatusMenu.swift   NSStatusItem   │
+│ LevelRows.swift    volume rows    │
+│ AppDelegate.swift  menubar agent  │
 │ main.swift         bootstrap      │
 └───────────────────────────────────┘
 ```

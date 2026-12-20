@@ -99,6 +99,8 @@
                 Sources/DevicePrioritySanitizer/Command.swift \
                 Sources/DevicePrioritySanitizer/Config.swift \
                 Sources/DevicePrioritySanitizer/ConfigModel.swift \
+                Sources/DevicePrioritySanitizer/ConfigLock.swift \
+                Sources/DevicePrioritySanitizer/LevelRows.swift \
                 Sources/DevicePrioritySanitizer/State.swift \
                 Sources/DevicePrioritySanitizer/Agent.swift \
                 Sources/DevicePrioritySanitizer/Levels.swift \
@@ -162,7 +164,7 @@
                 swift-format format --parallel --in-place \
                   --configuration .swift-format $out/fixed/src/*.swift $out/fixed/tests/*.swift
                 if ! diff -ruN $out/orig $out/fixed; then
-                  echo "swift-format would reformat — run: swift-format format --in-place --parallel --configuration .swift-format Sources Tests" >&2
+                  echo "swift-format would reformat — run: swift-format format --in-place --recursive --parallel --configuration .swift-format Sources Tests" >&2
                   exit 1
                 fi
                 touch "$out"
