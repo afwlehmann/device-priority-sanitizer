@@ -101,7 +101,17 @@ func loadLevelsDocument(_ path: String) -> LevelsDocument {
 
 func saveLevelsDocument(_ document: LevelsDocument, to path: String) throws {
     let directory = (path as NSString).deletingLastPathComponent
-    try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(
+        atPath: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+    // A file that exists but does not decode was degraded to "empty" on load;
+    // saving would silently destroy it (hand edits, a newer schema). Keep a copy.
+    if let existing = try? Data(contentsOf: URL(fileURLWithPath: path)),
+        (try? JSONDecoder().decode(LevelsDocument.self, from: existing)) == nil
+    {
+        let backup = "\(path).invalid-\(currentTimestamp().replacingOccurrences(of: ":", with: "-"))"
+        try existing.write(to: URL(fileURLWithPath: backup), options: .atomic)
+        logStderr("warning: unreadable saved levels backed up to \(backup) before overwriting")
+    }
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
     try encoder.encode(document).write(to: URL(fileURLWithPath: path), options: .atomic)
@@ -173,7 +183,9 @@ func restoreSavedLevel(
     let match = savedLevel(
         for: device, target: target, document: document, connectedUIDs: connectedUIDs
     )
-    guard let entry = match.entry else { return .noEntry }
+    // A hand-edited store may hold NaN/inf or an out-of-range value; never hand that to CoreAudio.
+    guard let entry = match.entry, entry.level.isFinite else { return .noEntry }
+    let level = min(max(entry.level, 0), 1)
     guard source.volume(for: device, target: target) != nil else { return .unsupported }
     let replacement: Bool
     if case .replacement = match {
@@ -181,10 +193,10 @@ func restoreSavedLevel(
     } else {
         replacement = false
     }
-    guard perform else { return .restored(level: entry.level, replacement: replacement) }
-    let status = source.setVolume(entry.level, for: device, target: target)
+    guard perform else { return .restored(level: level, replacement: replacement) }
+    let status = source.setVolume(level, for: device, target: target)
     guard status == noErr else { return .failed(status) }
-    return .restored(level: entry.level, replacement: replacement)
+    return .restored(level: level, replacement: replacement)
 }
 
 func levelPercent(_ level: Float) -> Int {

@@ -9,6 +9,10 @@ import Foundation
 /// an unparseable file is `dataInvalid`.
 func loadConfig(_ explicitPath: String?) throws -> AppConfig {
     let path = explicitPath ?? defaultConfigPath()
+    // A typo in an explicit --config must not silently run with nothing managed.
+    if explicitPath != nil, !FileManager.default.fileExists(atPath: path) {
+        throw CliFailure.noDevice("config not found at \(path)")
+    }
     guard FileManager.default.fileExists(atPath: path) else {
         logStderr("warning: no config found — running with empty priority lists")
         return AppConfig(outputs: [], inputs: [], fallbackSymbol: nil, debounceMs: nil)
@@ -50,38 +54,37 @@ func parseArguments(_ arguments: [String]) throws -> Options {
     var positional: [String] = []
 
     var iterator = arguments.makeIterator()
+    /// The value of a path flag. A missing value — or one that is itself a
+    /// flag (`--config --dry-run`) — is a usage error instead of silently
+    /// swallowing the next flag as a path.
+    func pathValue(for flag: String) throws -> String {
+        guard let value = iterator.next(), !value.hasPrefix("--") else {
+            throw CliFailure.usage("\(flag) requires a path")
+        }
+        return value
+    }
+    var afterTerminator = false
     while let argument = iterator.next() {
+        if afterTerminator {
+            positional.append(argument)
+            continue
+        }
         switch argument {
+        case "--":
+            // Everything after is positional (e.g. a device named "--help").
+            afterTerminator = true
         case "--config":
-            guard let value = iterator.next() else {
-                throw CliFailure.usage("--config requires a path")
-            }
-            configPath = value
+            configPath = try pathValue(for: "--config")
         case "--devices":
-            guard let value = iterator.next() else {
-                throw CliFailure.usage("--devices requires a path")
-            }
-            devicesPath = value
+            devicesPath = try pathValue(for: "--devices")
         case "--state":
-            guard let value = iterator.next() else {
-                throw CliFailure.usage("--state requires a path")
-            }
-            statePath = value
+            statePath = try pathValue(for: "--state")
         case "--levels":
-            guard let value = iterator.next() else {
-                throw CliFailure.usage("--levels requires a path")
-            }
-            levelsPath = value
+            levelsPath = try pathValue(for: "--levels")
         case "--launchd-plist":
-            guard let value = iterator.next() else {
-                throw CliFailure.usage("--launchd-plist requires a path")
-            }
-            launchdPlistPath = value
+            launchdPlistPath = try pathValue(for: "--launchd-plist")
         case "--app-bundle":
-            guard let value = iterator.next() else {
-                throw CliFailure.usage("--app-bundle requires a path")
-            }
-            appBundlePath = value
+            appBundlePath = try pathValue(for: "--app-bundle")
         case "--tier":
             guard let value = iterator.next() else {
                 throw CliFailure.usage("--tier requires a title")
@@ -176,6 +179,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var previousSets: [Target: Set<String>] = [:]
     private var debounceTimer: Timer?
     private var configWindow: ConfigWindowController?
+    private var configReloadTimer: Timer?
     private struct RegisteredListener {
         let address: AudioObjectPropertyAddress
         let block: AudioObjectPropertyListenerBlock
@@ -348,10 +352,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             queue: .main
         ) { [weak self] _ in
             guard let self = self else { return }
-            do {
-                self.reloadConfiguration(try loadConfig(self.configPath))
-            } catch {
-                logStderr("config-changed reload failed: \(error)")
+            // Any local process can post this payload-less notification: coalesce
+            // bursts into one reload so a flood cannot keep the main queue busy.
+            self.configReloadTimer?.invalidate()
+            self.configReloadTimer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: false) { [weak self] _ in
+                guard let self = self else { return }
+                do {
+                    self.reloadConfiguration(try loadConfig(self.configPath))
+                } catch {
+                    logStderr("config-changed reload failed: \(error)")
+                }
             }
         }
     }

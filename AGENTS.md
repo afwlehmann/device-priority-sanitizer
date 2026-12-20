@@ -182,9 +182,13 @@ renaming, or regex editor; symbols stay editable in the JSON.
   yields an engine-compilable config.
 - **Read-only mode**: Home Manager's store symlink (resolved path under
   `/nix/store` or non-writable) opens with a banner and disabled
-  edit/Save. A live advisory lock (`config.json.lock`, PID + stale
-  reclaim) makes a second writable editor read-only ("another
-  configuration window (PID …)"); the lock is released on window close.
+  edit/Save. An advisory `flock` on `config.json.lock` (held for the
+  window's lifetime; the kernel drops it if the holder dies, so there is no
+  stale-PID reclaim) makes a second writable editor read-only ("another
+  configuration window (PID …)" — the PID in the file is informational).
+  The lock is released on window close; the file is never unlinked. The
+  agent drops its window controller on close, so reopening reloads the
+  document from disk and re-acquires the lock.
 - **Banners**: a disabled global switch shows "Prioritization is disabled
   globally" (the toggle stays menubar/CLI-only); the camera tab documents
   "Apps must be set to System Default".
@@ -321,8 +325,16 @@ owns it:
   switch) or `autostart = false` (declarative).
 - **Quit** uses the same stop path (`stopAgentFromWithinApp`): bootout when
   supervised, `NSApp.terminate` otherwise.
+- **Invalid config in agent mode degrades, it does not exit**: an
+  unparseable config or invalid regex would otherwise exit 65 and be
+  restarted forever by `KeepAlive` (rotating the log each time).
+  `bootstrapAgent` logs the error and runs with empty tier lists (nothing is
+  managed, so nothing is written); *Configure Devices…* offers the
+  backup + start-empty recovery. CLI commands still fail with exit 65, and an
+  explicit `--config` pointing at a missing file is exit 66.
 - **Logging is app-owned** (`AgentLog`): GUI mode creates
-  `~/Library/Logs/device-priority-sanitizer/`, rotates `agent.log` →
+  `~/Library/Logs/device-priority-sanitizer/` (0700, log file 0600 — device
+  names can be personal), rotates `agent.log` →
   `agent.log.1`, and redirects stdout+stderr before any config load — so
   launchd, `start`, and manual launches all keep the same `agent.log`, and a
   crash loop still rotates evidence per start. Two concurrent instances can

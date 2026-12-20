@@ -105,9 +105,17 @@ struct ConfigDocument: @unchecked Sendable {
         ConfigDocument(path: path, raw: [:])
     }
 
+    private static let maxPatternLength = 512
+
     private func validateRegexes() throws {
         for key in ["outputs", "inputs", "cameras"] {
             for tier in tiers(key) {
+                // Device names are short; a very long pattern is a typo or a backtracking bomb.
+                guard tier.match.count <= Self.maxPatternLength else {
+                    throw ConfigDocumentError.invalidRegex(
+                        pattern: String(tier.match.prefix(40)) + "…",
+                        reason: "pattern longer than \(Self.maxPatternLength) characters")
+                }
                 do {
                     _ = try NSRegularExpression(pattern: tier.match, options: [])
                 } catch {
@@ -162,21 +170,29 @@ struct ConfigDocument: @unchecked Sendable {
 
     /// Devices covered by any tier pattern (case-sensitive, like the engine).
     func isCovered(_ device: MediaDevice, tiers: [RawTier]) -> Bool {
-        tiers.contains { tier in
-            guard let regex = try? NSRegularExpression(pattern: tier.match, options: []) else { return false }
-            return regex.firstMatch(
-                in: device.name, options: [], range: NSRange(device.name.startIndex..., in: device.name)
-            ) != nil
-        }
+        Self.isCovered(device, by: Self.compile(tiers))
+    }
+
+    /// Tier patterns compiled once (an uncompilable pattern simply matches nothing).
+    private static func compile(_ tiers: [RawTier]) -> [NSRegularExpression] {
+        tiers.compactMap { try? NSRegularExpression(pattern: $0.match, options: []) }
+    }
+
+    private static func isCovered(_ device: MediaDevice, by regexes: [NSRegularExpression]) -> Bool {
+        let range = NSRange(device.name.startIndex..., in: device.name)
+        return regexes.contains { $0.firstMatch(in: device.name, options: [], range: range) != nil }
     }
 
     func rows(for target: Target, devices: [MediaDevice]) -> TargetRows {
         let tiers = tiers(for: target)
         let ordered = orderedManagedDevices(target, devices)
-        let priority = tiers.map { tier in
-            TierRow(tier: tier, connected: ordered.filter { isCovered($0, tiers: [tier]) })
+        // Compile each tier once for the whole pass instead of per device per tier.
+        let perTier = tiers.map { Self.compile([$0]) }
+        let allRegexes = perTier.flatMap { $0 }
+        let priority = zip(tiers, perTier).map { tier, regexes in
+            TierRow(tier: tier, connected: ordered.filter { Self.isCovered($0, by: regexes) })
         }
-        let coveredUIDs = Set(ordered.filter { isCovered($0, tiers: tiers) }.map(\.uid))
+        let coveredUIDs = Set(ordered.filter { Self.isCovered($0, by: allRegexes) }.map(\.uid))
         var seen = Set<String>()
         let available =
             ordered

@@ -168,21 +168,23 @@ let
       oldSupportDir = "${config.home.homeDirectory}/Library/Application Support/audio-priority-sanitizer";
       newConfigPath = "${config.home.homeDirectory}/Library/Application Support/device-priority-sanitizer/config.json";
       oldApplications = "${config.home.homeDirectory}/Applications";
+      q = lib.escapeShellArg;
     in
     ''
-      if /bin/launchctl print "gui/$(id -u)/${oldLabel}" >/dev/null 2>&1; then
-        /bin/launchctl bootout "gui/$(id -u)/${oldLabel}" 2>/dev/null || true
+      if /bin/launchctl print "gui/$(id -u)/"${q oldLabel} >/dev/null 2>&1; then
+        /bin/launchctl bootout "gui/$(id -u)/"${q oldLabel} 2>/dev/null || true
       fi
-      ${pkgs.coreutils}/bin/rm -f "${config.home.homeDirectory}/Library/LaunchAgents/${oldLabel}.plist"
-      if [ -d "${oldSupportDir}" ]; then
-        if [ -f "${oldSupportDir}/config.json" ] && [ ! -e "${newConfigPath}" ]; then
-          ${pkgs.coreutils}/bin/mkdir -p "${dirOf newConfigPath}"
-          ${pkgs.coreutils}/bin/cp "${oldSupportDir}/config.json" "${newConfigPath}"
+      ${pkgs.coreutils}/bin/rm -f ${q "${config.home.homeDirectory}/Library/LaunchAgents/${oldLabel}.plist"}
+      if [ -d ${q oldSupportDir} ]; then
+        # `-L` guard: never copy through a (possibly dangling) symlink at the destination.
+        if [ -f ${q "${oldSupportDir}/config.json"} ] && [ ! -e ${q newConfigPath} ] && [ ! -L ${q newConfigPath} ]; then
+          ${pkgs.coreutils}/bin/mkdir -p ${q (dirOf newConfigPath)}
+          ${pkgs.coreutils}/bin/cp ${q "${oldSupportDir}/config.json"} ${q newConfigPath}
         fi
-        ${pkgs.coreutils}/bin/rm -f "${oldSupportDir}/config.json"
-        ${pkgs.coreutils}/bin/rmdir "${oldSupportDir}" 2>/dev/null || true
+        ${pkgs.coreutils}/bin/rm -f ${q "${oldSupportDir}/config.json"}
+        ${pkgs.coreutils}/bin/rmdir ${q oldSupportDir} 2>/dev/null || true
       fi
-      ${pkgs.coreutils}/bin/rm -f "${oldApplications}"/audio-priority-sanitizer-*
+      ${pkgs.coreutils}/bin/rm -f ${q oldApplications}/audio-priority-sanitizer-*
     '';
 in
 {
@@ -390,10 +392,10 @@ in
         ]
         (
           lib.optionalString (!cfg.autostart) ''
-            if /bin/launchctl print "gui/$(id -u)/${label}" >/dev/null 2>&1; then
-              /bin/launchctl bootout "gui/$(id -u)/${label}" 2>/dev/null || true
+            if /bin/launchctl print "gui/$(id -u)/"${lib.escapeShellArg label} >/dev/null 2>&1; then
+              /bin/launchctl bootout "gui/$(id -u)/"${lib.escapeShellArg label} 2>/dev/null || true
             fi
-            ${pkgs.coreutils}/bin/rm -f "${config.home.homeDirectory}/Library/LaunchAgents/${label}.plist"
+            ${pkgs.coreutils}/bin/rm -f ${lib.escapeShellArg "${config.home.homeDirectory}/Library/LaunchAgents/${label}.plist"}
           ''
         );
 

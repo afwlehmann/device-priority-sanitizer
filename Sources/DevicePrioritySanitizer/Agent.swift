@@ -128,6 +128,17 @@ func plistLabel(_ data: Data) -> String? {
     return dictionary["Label"] as? String
 }
 
+/// The label ends up inside a launchctl service target (`gui/<uid>/<label>`),
+/// so only plain reverse-DNS-style characters are accepted — no `/`, spaces or
+/// leading `-` that could redirect or reinterpret the target.
+func isValidLaunchdLabel(_ label: String) -> Bool {
+    !label.isEmpty
+        && !label.hasPrefix("-")
+        && label.unicodeScalars.allSatisfy { scalar in
+            (scalar.isASCII && (CharacterSet.alphanumerics.contains(scalar))) || "._-".unicodeScalars.contains(scalar)
+        }
+}
+
 // MARK: - LaunchAgent discovery (I/O)
 
 /// Finds the installed LaunchAgent: the `--launchd-plist` override (test
@@ -149,7 +160,8 @@ func launchdAgentPlist(override: String?) -> (path: String, label: String)? {
         guard
             FileManager.default.fileExists(atPath: path),
             let data = try? Data(contentsOf: URL(fileURLWithPath: path)),
-            let label = plistLabel(data)
+            let label = plistLabel(data),
+            isValidLaunchdLabel(label)
         else { continue }
         return (path, label)
     }
@@ -158,14 +170,26 @@ func launchdAgentPlist(override: String?) -> (path: String, label: String)? {
 
 // MARK: - launchctl effects
 
-private func runLaunchctl(_ arguments: [String]) throws {
+/// Runs launchctl with a bounded wait and captures stderr for the failure
+/// message. A hung launchctl is terminated instead of hanging the CLI/app.
+private func runLaunchctl(_ arguments: [String], timeout: TimeInterval = 15) throws {
     let process = Process()
     process.executableURL = URL(fileURLWithPath: "/bin/launchctl")
     process.arguments = arguments
+    let stderrPipe = Pipe()
+    process.standardError = stderrPipe
+    let finished = DispatchSemaphore(value: 0)
+    process.terminationHandler = { _ in finished.signal() }
     try process.run()
-    process.waitUntilExit()
+    guard finished.wait(timeout: .now() + timeout) == .success else {
+        process.terminate()
+        throw CliFailure.software("launchctl \(arguments.joined(separator: " ")) timed out after \(Int(timeout)) s")
+    }
     guard process.terminationStatus == 0 else {
-        throw CliFailure.software("launchctl \(arguments.joined(separator: " ")) failed")
+        let detail = String(decoding: stderrPipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        throw CliFailure.software(
+            "launchctl \(arguments.joined(separator: " ")) failed" + (detail.isEmpty ? "" : ": \(detail)"))
     }
 }
 
@@ -377,10 +401,20 @@ struct AgentLog {
     /// logging must never block startup.
     func setUp() {
         let directory = (path as NSString).deletingLastPathComponent
-        try? FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+        // Device names can be personal ("Alex's AirPods"): keep the log private.
+        try? FileManager.default.createDirectory(
+            atPath: directory, withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700])
         rotate()
-        freopen(path, "a", stdout)
-        freopen(path, "a", stderr)
+        // Create the file 0600 regardless of the inherited umask, then redirect.
+        let previousMask = umask(0o077)
+        let redirected = freopen(path, "a", stdout) != nil && freopen(path, "a", stderr) != nil
+        umask(previousMask)
+        _ = chmod(path, 0o600)
+        if !redirected {
+            // freopen closes the stream on failure — make the loss visible.
+            fputs("[\(programName)] warning: could not redirect output to \(path)\n", stderr)
+        }
     }
 }
 
