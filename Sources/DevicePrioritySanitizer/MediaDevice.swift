@@ -118,9 +118,16 @@ protocol DeviceSource: Sendable {
         target: Target,
         handler: @escaping () -> Void
     ) -> (() -> Void)?
+    /// Whether the laptop lid is closed. An effect like any other read of the
+    /// machine: the real source asks IOKit, fixtures carry it as data, so the
+    /// auto-selection/`reapply` lid path is testable on any host.
+    func lidClosed() -> Bool
 }
 
 extension DeviceSource {
+    /// Sources that cannot know (sub-sources, tests) report an open lid.
+    func lidClosed() -> Bool { false }
+
     func volume(for device: MediaDevice, target: Target) -> Float? { nil }
 
     @discardableResult
@@ -465,6 +472,8 @@ final class SystemDeviceSource: DeviceSource {
         audio.allDevices() + camera.allDevices()
     }
 
+    func lidClosed() -> Bool { isLidClosed() }
+
     func defaultDevice(for target: Target) -> MediaDevice? {
         switch target {
         case .output, .input: return audio.defaultDevice(for: target)
@@ -543,6 +552,8 @@ struct FixtureData: Codable, Sendable {
     let defaultSystemOutput: String?
     /// Absent in audio-only fixtures; decodes as `nil` → no current camera.
     let defaultCamera: String?
+    /// Absent → lid open. Seeds `DeviceSource.lidClosed()` for fixture runs.
+    let lidClosed: Bool?
 }
 
 /// In-memory device table. The pure initializer takes decoded fixture data;
@@ -557,6 +568,7 @@ final class FixtureDeviceSource: DeviceSource, @unchecked Sendable {
     private var currentUIDs: [Target: String]
     private var systemOutputUID: String?
     private var volumes: [Target: [String: Float]]
+    private let isLidClosedFixture: Bool
 
     init(
         devices: [MediaDevice],
@@ -565,10 +577,12 @@ final class FixtureDeviceSource: DeviceSource, @unchecked Sendable {
         defaultSystemOutput: String? = nil,
         defaultCamera: String? = nil,
         manageSoundEffects: Bool = true,
-        volumes: [Target: [String: Float]] = [:]
+        volumes: [Target: [String: Float]] = [:],
+        lidClosed: Bool = false
     ) {
         self.devices = devices
         self.manageSoundEffects = manageSoundEffects
+        isLidClosedFixture = lidClosed
         currentUIDs = [
             .output: defaultOutput ?? "",
             .input: defaultInput ?? "",
@@ -612,11 +626,14 @@ final class FixtureDeviceSource: DeviceSource, @unchecked Sendable {
                 if let input = fixtureDevice.volume?.input {
                     map[.input, default: [:]][fixtureDevice.uid] = input
                 }
-            }
+            },
+            lidClosed: fixture.lidClosed ?? false
         )
     }
 
     func allDevices() -> [MediaDevice] { devices }
+
+    func lidClosed() -> Bool { isLidClosedFixture }
 
     func defaultDevice(for target: Target) -> MediaDevice? {
         guard let uid = currentUIDs[target], !uid.isEmpty else { return nil }

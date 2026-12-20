@@ -220,11 +220,10 @@ func performPlan(
     guard !dryRun else { return }
     // Every target is attempted: one failing write (e.g. the output) must not
     // skip the independent input and camera targets. Failures surface together.
-    let failures = plan.compactMap { change -> String? in
-        guard let device = change.device, change.current?.uid != device.uid else { return nil }
-        let status = source.setDefault(device, target: change.target)
+    let failures = activations(in: plan).compactMap { activation -> String? in
+        let status = source.setDefault(activation.device, target: activation.target)
         guard status == noErr else {
-            return "failed to set \(change.target.rawValue) to \(device.name): OSStatus \(status)"
+            return "failed to set \(activation.target.rawValue) to \(activation.device.name): OSStatus \(status)"
         }
         return nil
     }
@@ -442,14 +441,22 @@ func planRestoreExtras(
     dryRun: Bool,
     levelsPath: String?
 ) -> [String] {
-    plan
-        .filter { $0.device != nil && $0.current?.uid != $0.device?.uid }
-        .flatMap { change in
+    activations(in: plan)
+        .flatMap { activation in
             restoreLines(
-                device: change.device!, target: change.target, source: source,
+                device: activation.device, target: activation.target, source: source,
                 dryRun: dryRun, levelsPath: levelsPath
             )
         }
+}
+
+/// The plan entries that actually switch to a different device — the single
+/// definition shared by the executor, the restore pass, and the menu reapply.
+func activations(in plan: [PlannedChange]) -> [(device: MediaDevice, target: Target)] {
+    plan.compactMap { change in
+        guard let device = change.device, change.current?.uid != device.uid else { return nil }
+        return (device, change.target)
+    }
 }
 
 func runReapply(
@@ -463,7 +470,7 @@ func runReapply(
     let devices = source.allDevices()
     let plan = planApply(
         source: source, engine: engine, devices: devices, force: true,
-        prioritizationEnabled: prioritizationEnabled, lidClosed: isLidClosed()
+        prioritizationEnabled: prioritizationEnabled, lidClosed: source.lidClosed()
     )
     let planLines = renderPlan(plan, dryRun: options.dryRun)
     // Switch first, restore second: a volume must never be written to a device
@@ -813,7 +820,7 @@ func runCommand(
         let devices = source.allDevices()
         let plan = planApply(
             source: source, engine: engine, devices: devices, force: false,
-            prioritizationEnabled: prioritizationEnabled, lidClosed: isLidClosed()
+            prioritizationEnabled: prioritizationEnabled, lidClosed: source.lidClosed()
         )
         let planLines = renderPlan(plan, dryRun: options.dryRun)
         try performPlan(plan, on: source, dryRun: options.dryRun)

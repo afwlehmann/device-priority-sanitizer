@@ -253,12 +253,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 devices: self.devices,
                 force: true,
                 prioritizationEnabled: self.prioritizationEnabled,
-                lidClosed: isLidClosed()
+                lidClosed: self.source.lidClosed()
             )
             do {
                 try performPlan(plan, on: self.source, dryRun: false)
-                for change in plan where change.device != nil && change.current?.uid != change.device?.uid {
-                    self.restoreLevelAfterActivation(change.device!, target: change.target)
+                for activation in activations(in: plan) {
+                    self.restoreLevelAfterActivation(activation.device, target: activation.target)
                 }
             } catch {
                 logStderr("\(error)")
@@ -658,7 +658,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 target,
                 current: source.defaultDevice(for: target),
                 devices: devices,
-                lidClosed: isLidClosed()
+                lidClosed: source.lidClosed()
             )
         else { return }
         guard source.defaultDevice(for: target)?.uid != device.uid else { return }

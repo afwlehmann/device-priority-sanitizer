@@ -88,13 +88,16 @@ via plain `swiftc`.
     Menubar toggle and CLI `enable`/`disable` write the file; the CLI posts
     a distributed notification so a running agent reloads (and applies, when
     the switch turned on). Missing → enabled; corrupt → warning + enabled.
-  - **Lid-closed fall-through**: with the lid closed (`isLidClosed()`,
-    IOPMrootDomain `AppleClamshellState`) built-in input/camera devices are
-    skipped by `targetDevice(lidClosed:)`, so the next-lower tier wins.
-    Config `fallthroughWhenUnavailable` (default true; `false` = strict top
-    tier). Output is unaffected (speakers work in clamshell). Evaluated at
-    each auto/`reapply` pass; there is no lid-change listener — a lid event
-    that does not alter CoreAudio's device set is picked up on the next pass.
+  - **Lid-closed fall-through**: with the lid closed (`DeviceSource
+    .lidClosed()`; the real source reads IOPMrootDomain `AppleClamshellState`,
+    fixtures carry a `lidClosed` field so the path is testable on any host)
+    built-in input/camera devices are skipped by `targetDevice(lidClosed:)`,
+    so the next-lower tier wins. Config `fallthroughWhenUnavailable` (default
+    true; `false` = strict top tier). Output is unaffected (speakers work in
+    clamshell). Evaluated at each auto/`reapply` pass only — manual picks
+    (`set`, `set --tier`, `cycle`, menu) are explicit user choices and ignore
+    the lid. There is no lid-change listener — a lid event that does not
+    alter CoreAudio's device set is picked up on the next pass.
   - **Per-target switch**: an empty tier list *is* the "not managed" state —
     auto-selection and `reapply` skip the target, the UI shows a
     "Not auto-managed" row, and the generated Raycast `set-<target>`
@@ -108,7 +111,9 @@ via plain `swiftc`.
   place deciding menu visibility and auto-selection eligibility — extending
   to AirPlay-as-managed is a one-place change. Camera transports:
   `.continuity` (a Continuity camera, managed) and `.deskView` (synthetic);
-  `AVCaptureDevice.isVirtualDevice` maps to `.virtual`.
+  a camera named "Virtual Camera" (OBS and friends) maps to `.virtual` —
+  `AVCaptureDevice.isVirtualDevice` is iOS-only, so the conventional name is
+  the one platform signal available on macOS.
 - **Cameras follow the system-preferred camera**: `CameraDeviceSource`
   reads `AVCaptureDevice.systemPreferredCamera` and writes
   `AVCaptureDevice.userPreferredCamera`. Never opens a capture session,

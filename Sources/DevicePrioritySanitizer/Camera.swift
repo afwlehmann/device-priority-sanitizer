@@ -20,17 +20,9 @@ import Foundation
 /// backend (e.g. the CoreMediaIO default input device) would be a one-place
 /// change behind the same `DeviceSource` seam.
 final class CameraDeviceSource: DeviceSource {
-    /// `.external` replaces `.externalUnknown` on macOS 14; the latter remains
-    /// for macOS 13 where the camera APIs first shipped.
-    private static let deviceTypes: [AVCaptureDevice.DeviceType] = {
-        var types: [AVCaptureDevice.DeviceType] = [.builtInWideAngleCamera, .continuityCamera, .deskViewCamera]
-        if #available(macOS 14.0, *) {
-            types.append(.external)
-        } else {
-            types.append(.externalUnknown)
-        }
-        return types
-    }()
+    private static let deviceTypes: [AVCaptureDevice.DeviceType] = [
+        .builtInWideAngleCamera, .continuityCamera, .deskViewCamera, .external,
+    ]
 
     init() {}
 

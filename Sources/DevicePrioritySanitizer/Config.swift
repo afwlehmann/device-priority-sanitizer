@@ -1,7 +1,7 @@
 import Foundation
 
-/// Config path resolution (I/O-free lookup; `--config` and the env override
-/// the macOS-native default).
+/// Config path resolution (reads the environment and home directory only —
+/// no file I/O; `--config` and the env override the macOS-native default).
 func defaultConfigPath() -> String {
     if let envPath = ProcessInfo.processInfo.environment["DEVICE_PRIORITY_SANITIZER_CONFIG"] {
         return envPath
