@@ -388,6 +388,17 @@ struct AgentLog {
         previousPath = directory + "/agent.log.1"
     }
 
+    /// Upper bound for a single run's log. Under launchd `KeepAlive` one process
+    /// can live for months, and rotation otherwise happens only at start.
+    static let maxBytes: UInt64 = 5_000_000
+
+    /// Whether the live log outgrew `maxBytes` (pure observation; the agent
+    /// checks it periodically and then calls `setUp()` to rotate and reopen).
+    func needsRotation(maxBytes: UInt64 = AgentLog.maxBytes) -> Bool {
+        let size = (try? FileManager.default.attributesOfItem(atPath: path)[.size]) as? UInt64
+        return (size ?? 0) > maxBytes
+    }
+
     func rotate() {
         let fileManager = FileManager.default
         guard fileManager.fileExists(atPath: path) else { return }

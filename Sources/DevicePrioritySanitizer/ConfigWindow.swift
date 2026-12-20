@@ -221,6 +221,9 @@ final class ConfigWindowController: NSWindowController, NSWindowDelegate {
     private var devices: [MediaDevice] = []
     private var editability: ConfigEditability
     private var isDirty = false
+    /// The config file's modification date when it was last loaded or saved
+    /// here; a different value at Save time means another program edited it.
+    private var diskStamp: Date?
     private var panes: [TargetPane] = []
     /// Load failed and the user declined the start-empty recovery (agent
     /// mode): `show()` is a no-op and the controller is discarded.
@@ -262,6 +265,7 @@ final class ConfigWindowController: NSWindowController, NSWindowDelegate {
         // instead of refusing to open.
         do {
             configDocument = try ConfigDocument.load(configPath)
+            diskStamp = fileModificationDate(configPath)
         } catch {
             let alert = NSAlert()
             alert.messageText = "Configuration could not be opened"
@@ -277,6 +281,8 @@ final class ConfigWindowController: NSWindowController, NSWindowDelegate {
                     logStderr("warning: could not back up the broken config: \(error)")
                     configDocument = ConfigDocument.empty(path: configPath)
                 }
+                // The (backed-up) broken file is what a first Save replaces — not an outside edit.
+                diskStamp = fileModificationDate(configPath)
             } else {
                 // Declined: the owner (agent or `config` boundary) decides what happens next.
                 failedToOpen = true
@@ -467,6 +473,7 @@ final class ConfigWindowController: NSWindowController, NSWindowDelegate {
     private func refreshFromDisk() {
         do {
             configDocument = try ConfigDocument.load(configDocument.path)
+            diskStamp = fileModificationDate(configDocument.path)
             isDirty = false
         } catch {
             let alert = NSAlert()
@@ -484,7 +491,18 @@ final class ConfigWindowController: NSWindowController, NSWindowDelegate {
             // Validate before touching the disk: a document that cannot yield an
             // engine-compilable config must not be written and then reported as failed.
             let validated = try configDocument.appConfig()
+            if fileModificationDate(configDocument.path) != diskStamp {
+                let alert = NSAlert()
+                alert.messageText = "The configuration changed on disk"
+                alert.informativeText =
+                    "Another program modified the file since it was opened here. "
+                    + "Saving overwrites those changes; Cancel keeps the file as is (use Revert to load it)."
+                alert.addButton(withTitle: "Overwrite")
+                alert.addButton(withTitle: "Cancel")
+                guard alert.runModal() == .alertFirstButtonReturn else { return }
+            }
             try configDocument.save()
+            diskStamp = fileModificationDate(configDocument.path)
             isDirty = false
             if let onSaveApply = onSaveApply {
                 onSaveApply(validated)

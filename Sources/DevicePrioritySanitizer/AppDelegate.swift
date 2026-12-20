@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var debounceTimer: Timer?
     private var configWindow: ConfigWindowController?
     private var configReloadTimer: Timer?
+    private var logRotationTimer: Timer?
     private struct RegisteredListener {
         let address: AudioObjectPropertyAddress
         let block: AudioObjectPropertyListenerBlock
@@ -56,6 +57,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // A long-lived agent (launchd KeepAlive) must not grow agent.log without
+        // bound: hourly size check, rotate + reopen the streams when over the cap.
+        logRotationTimer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { _ in
+            let log = AgentLog(directory: defaultAgentLogDirectory())
+            if log.needsRotation() {
+                log.setUp()
+                logStderr("log rotated (size cap \(AgentLog.maxBytes) bytes)")
+            }
+        }
         menuController.onSelect = { [weak self] target, device in
             guard let self = self else { return }
             let status = self.source.setDefault(device, target: target)
@@ -293,20 +303,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let current = source.defaultDevice(for: target),
             let level = source.volume(for: current, target: target)
         else { return nil }
-        var document = loadLevelsDocument(levelsPath)
-        document.upsert(
-            SavedLevel(
-                uid: current.uid,
-                name: current.name,
-                modelUID: current.modelUID,
-                transport: current.transportClass,
-                level: level,
-                savedAt: currentTimestamp()
-            ),
-            for: target
+        let entry = SavedLevel(
+            uid: current.uid,
+            name: current.name,
+            modelUID: current.modelUID,
+            transport: current.transportClass,
+            level: level,
+            savedAt: currentTimestamp()
         )
         do {
-            try saveLevelsDocument(document, to: levelsPath)
+            try mutateLevelsDocument(levelsPath) { $0.upsert(entry, for: target) }
         } catch {
             logStderr("failed to write saved levels at \(levelsPath): \(error)")
             return nil
@@ -318,11 +324,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// its exact-UID entry, or the unique replacement entry that restored it.
     private func clearCurrentLevel(for target: Target) -> Bool {
         guard let current = source.defaultDevice(for: target) else { return false }
-        var document = loadLevelsDocument(levelsPath)
         guard let entry = savedLevelFor(current, target: target).entry else { return false }
-        document.remove(uid: entry.uid, for: target)
         do {
-            try saveLevelsDocument(document, to: levelsPath)
+            try mutateLevelsDocument(levelsPath) { $0.remove(uid: entry.uid, for: target) }
         } catch {
             logStderr("failed to write saved levels at \(levelsPath): \(error)")
             return false

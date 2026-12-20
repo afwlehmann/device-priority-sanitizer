@@ -60,6 +60,12 @@ enum ConfigDocumentError: Error, CustomStringConvertible, Sendable {
     }
 }
 
+/// The file's modification date, `nil` when it does not exist. The config
+/// window compares it at Save time to notice an edit made behind its back.
+func fileModificationDate(_ path: String) -> Date? {
+    (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
+}
+
 struct ConfigDocument: @unchecked Sendable {
     let path: String
     private var raw: [String: Any]

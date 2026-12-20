@@ -170,7 +170,9 @@ renaming, or regex editor; symbols stay editable in the JSON.
 
 - **Editing model**: explicit **Save** (atomic write + apply), **Revert**
   (reload from disk), **Reload** (discarding-unsaved prompt), unsaved-close
-  prompt; no autosave. Saving applies in-process when owned by the agent;
+  prompt; no autosave. A Save over a file whose modification date changed
+  since it was loaded asks first (Overwrite / Cancel) — an outside edit is
+  never clobbered silently. Saving applies in-process when owned by the agent;
   a standalone window (`config` CLI) posts the `configChanged`
   distributed notification so the running agent reloads and applies.
 - **Offline tiers**: removing a priority row whose device is not currently
@@ -254,7 +256,11 @@ Jabra SPEAK 510 USB      (out)    restore                ← name + suffix + sta
 
 **Store** (`Levels.swift`): `~/Library/Application Support/device-priority-sanitizer/levels.json`
 (env `DEVICE_PRIORITY_SANITIZER_LEVELS`, CLI `--levels <path>`; atomic write;
-missing/corrupt → warning + empty, never blocks the app). Schema:
+missing/corrupt → warning + empty, never blocks the app). The agent (menubar
+Save/Clear) and the CLI (`volume save/clear`) both mutate it, so every
+read-modify-write goes through `mutateLevelsDocument` under an exclusive
+`levels.json.lock` flock; an unreadable file is copied to
+`levels.json.invalid-<ts>` before the next Save replaces it. Schema:
 `{schemaVersion: 1, output|input: {<uid>: {uid, name, modelUID?, transport, level, savedAt}}}`.
 Runtime state, deliberately not the HM config (same reasoning as `state.json`).
 
@@ -353,7 +359,10 @@ owns it:
   names can be personal), rotates `agent.log` →
   `agent.log.1`, and redirects stdout+stderr before any config load — so
   launchd, `start`, and manual launches all keep the same `agent.log`, and a
-  crash loop still rotates evidence per start. Two concurrent instances can
+  crash loop still rotates evidence per start; an hourly size check also
+  rotates a live log past 5 MB (`AgentLog.maxBytes`) and reopens the
+  streams, so a months-long `KeepAlive` process cannot fill the disk. Two
+  concurrent instances can
   rotate each other's log (the survivor keeps writing through the renamed
   inode); this is documented, not fixed.
 - `/bin/launchctl` is the only external binary (no nixpkgs package exists;

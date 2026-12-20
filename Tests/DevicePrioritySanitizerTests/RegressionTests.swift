@@ -246,4 +246,51 @@ func runRegressionTests() {
             try check(rows.available.contains { $0.uid == "jabra510" }, "an uncovered device is available")
         }
     }
+
+    // MARK: Cross-process levels store
+
+    run("locked read-modify-write keeps earlier entries and sequential updates accumulate") {
+        try withTempDirectory { directory in
+            let path = directory + "/state/levels.json"
+            func entry(_ uid: String, _ level: Float) -> SavedLevel {
+                SavedLevel(
+                    uid: uid, name: uid, modelUID: nil, transport: .usb, level: level,
+                    savedAt: "2026-01-01T00:00:00Z")
+            }
+            try mutateLevelsDocument(path) { $0.upsert(entry("a", 0.1), for: .output) }
+            try mutateLevelsDocument(path) { $0.upsert(entry("b", 0.2), for: .input) }
+            try mutateLevelsDocument(path) { $0.upsert(entry("c", 0.3), for: .output) }
+            try mutateLevelsDocument(path) { $0.remove(uid: "a", for: .output) }
+            let document = loadLevelsDocument(path)
+            try expectEqual(Set(document.output.keys), ["c"], "output entries")
+            try expectEqual(Set(document.input.keys), ["b"], "input entries")
+            try check(
+                FileManager.default.fileExists(atPath: path + ".lock"), "the lock file is kept for the next writer")
+        }
+    }
+
+    // MARK: Log rotation and file stamps
+
+    run("the agent log reports when it outgrew its cap") {
+        try withTempDirectory { directory in
+            let log = AgentLog(directory: directory)
+            try check(!log.needsRotation(maxBytes: 10), "a missing log never needs rotation")
+            try String(repeating: "x", count: 100).write(toFile: log.path, atomically: true, encoding: .utf8)
+            try check(log.needsRotation(maxBytes: 10), "100 bytes exceed a 10 byte cap")
+            try check(!log.needsRotation(maxBytes: 1_000), "100 bytes fit a 1000 byte cap")
+        }
+    }
+
+    run("a file's modification date changes when it is rewritten and is nil when absent") {
+        try withTempDirectory { directory in
+            let path = directory + "/config.json"
+            try expectEqual(fileModificationDate(path), nil, "absent file")
+            try "{}".write(toFile: path, atomically: true, encoding: .utf8)
+            let first = fileModificationDate(path)
+            try check(first != nil, "present file has a date")
+            try FileManager.default.setAttributes(
+                [.modificationDate: Date(timeIntervalSinceNow: -3600)], ofItemAtPath: path)
+            try check(fileModificationDate(path) != first, "a rewrite is visible as a different stamp")
+        }
+    }
 }

@@ -660,20 +660,16 @@ func runVolumeCommand(_ options: Options, source: DeviceSource) throws -> Comman
             return CommandOutput(
                 lines: ["\(target.rawValue): would save \(levelPercent(level))% for \(current.name)"])
         }
-        var document = loadLevelsDocument(path)
-        document.upsert(
-            SavedLevel(
-                uid: current.uid,
-                name: current.name,
-                modelUID: current.modelUID,
-                transport: current.transportClass,
-                level: level,
-                savedAt: currentTimestamp()
-            ),
-            for: target
+        let entry = SavedLevel(
+            uid: current.uid,
+            name: current.name,
+            modelUID: current.modelUID,
+            transport: current.transportClass,
+            level: level,
+            savedAt: currentTimestamp()
         )
         do {
-            try saveLevelsDocument(document, to: path)
+            try mutateLevelsDocument(path) { $0.upsert(entry, for: target) }
         } catch {
             throw CliFailure.software("failed to write saved levels at \(path): \(error)")
         }
@@ -689,11 +685,10 @@ func runVolumeCommand(_ options: Options, source: DeviceSource) throws -> Comman
         guard let current = source.defaultDevice(for: target) else {
             return CommandOutput(lines: ["\(target.rawValue): no current device — nothing to clear"])
         }
-        var document = loadLevelsDocument(path)
         let match = savedLevel(
             for: current,
             target: target,
-            document: document,
+            document: loadLevelsDocument(path),
             connectedUIDs: Set(source.allDevices().map(\.uid))
         )
         guard let entry = match.entry else {
@@ -703,9 +698,9 @@ func runVolumeCommand(_ options: Options, source: DeviceSource) throws -> Comman
             return CommandOutput(
                 lines: ["\(target.rawValue): would clear the saved level for \(current.name)"])
         }
-        document.remove(uid: entry.uid, for: target)
         do {
-            try saveLevelsDocument(document, to: path)
+            // Removal by uid is idempotent, so applying it to the freshly locked document is safe.
+            try mutateLevelsDocument(path) { $0.remove(uid: entry.uid, for: target) }
         } catch {
             throw CliFailure.software("failed to write saved levels at \(path): \(error)")
         }

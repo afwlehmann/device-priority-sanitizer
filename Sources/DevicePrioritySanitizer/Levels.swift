@@ -117,6 +117,24 @@ func saveLevelsDocument(_ document: LevelsDocument, to path: String) throws {
     try encoder.encode(document).write(to: URL(fileURLWithPath: path), options: .atomic)
 }
 
+/// Read-modify-write under an exclusive cross-process lock (`<path>.lock`): the
+/// agent (menubar Save/Clear) and the CLI (`volume save/clear`) both mutate
+/// this file, and an unlocked load→save would silently drop the other's update.
+/// The lock file is never unlinked (see `ConfigLock`).
+func mutateLevelsDocument(_ path: String, _ transform: (inout LevelsDocument) -> Void) throws {
+    let directory = (path as NSString).deletingLastPathComponent
+    try FileManager.default.createDirectory(
+        atPath: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+    let descriptor = open(path + ".lock", O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC, 0o600)
+    guard descriptor >= 0 else { throw CocoaError(.fileWriteNoPermission) }
+    defer { close(descriptor) }
+    guard flock(descriptor, LOCK_EX) == 0 else { throw CocoaError(.fileLocking) }
+    defer { flock(descriptor, LOCK_UN) }
+    var document = loadLevelsDocument(path)
+    transform(&document)
+    try saveLevelsDocument(document, to: path)
+}
+
 // MARK: - Lookup (pure)
 
 enum LevelMatch: Equatable, Sendable {
