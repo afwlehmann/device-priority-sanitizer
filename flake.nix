@@ -42,21 +42,18 @@
               shellcheck = {
                 enable = true;
                 # types = [] disables pre-commit's shebang-based "shell" type
-                # filter, which cannot recognise the @bash@ placeholder shebang
-                # used by substituteInPlace. Combined with files/excludes below,
-                # this catches the shell scripts under raycast/ and test/.
-                # --shell=bash forces bash dialect for @bash@-placeholder scripts
-                # SC2239: shebang not an absolute path (placeholder, substituted
-                # at build time)
+                # filter, which does not recognise the .bats files. Combined
+                # with files/excludes below, this catches the shell scripts
+                # under test/ and scripts/. --shell=bash forces the bash
+                # dialect for files without a usable shebang.
                 types = [ ];
-                files = "^(raycast/|test/|scripts/)";
+                files = "^(test/|scripts/)";
                 excludes = [
                   "\\.(json|plist|md)$"
                 ];
                 args = [
                   "--shell=bash"
                   "--severity=warning"
-                  "--exclude=SC2239"
                 ];
               };
               shfmt = {
@@ -68,7 +65,7 @@
                 # we must clear both. Dialect, indent, and simplify come from
                 # .editorconfig's [[bash]]/[[bats]] sections.
                 types = [ ];
-                files = "^(raycast/|test/|scripts/)";
+                files = "^(test/|scripts/)";
                 excludes = [
                   "\\.(json|plist|md)$"
                 ];

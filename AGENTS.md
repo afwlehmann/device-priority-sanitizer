@@ -82,7 +82,7 @@ via plain `swiftc`.
     devices (`orderedSelectableDevices`, symbol `airplayaudio`) so it can be
     picked manually. Only receivers already connected at the system level
     appear in CoreAudio's device list.
-  - `reapply` (menu/CLI/Raycast) is an explicit user action and bypasses the
+  - `reapply` (menu/CLI) is an explicit user action and bypasses the
     excluded-current guard.
   - **Global switch**: the runtime state file (`State.swift`,
     `state.json` — NOT the config, which Home Manager owns read-only)
@@ -104,8 +104,7 @@ via plain `swiftc`.
     alter CoreAudio's device set is picked up on the next pass.
   - **Per-target switch**: an empty tier list *is* the "not managed" state —
     auto-selection and `reapply` skip the target, the UI shows a
-    "Not auto-managed" row, and the generated Raycast `set-<target>`
-    command is omitted. No separate boolean.
+    "Not auto-managed" row. No separate boolean.
 - **Saved volume levels** (see "Saved levels" below): every activation —
   auto-selection, menu pick, cycle, `reapply`, or the CLI `set`/`cycle` —
   restores the activated device's saved output/input level. Not restored on
@@ -149,7 +148,7 @@ via plain `swiftc`.
 
 AppKit window (`ConfigWindow.swift`) over a pure model
 (`ConfigModel.swift`), opened from the menubar *Configure Devices…*, the
-`config` CLI command, or the Raycast `configure` script. Three tabs
+`config` CLI command. Three tabs
 (Speaker / Microphone / Camera), each with:
 
 - **Available** (left): managed devices not covered by any tier,
@@ -507,7 +506,7 @@ device-priority-sanitizer auto             # hidden test seam
 - `cycle`: the manual override for when the wanted device is *not* the
   highest priority. Advances to the next managed device in visible menu order
   (wrapping, synthetic devices skipped), so it can be bound to a hotkey
-  (Raycast `cycle-output`/`cycle-input`/`cycle-camera`) for
+  (any launcher that runs `cycle <target>`) for
   headset↔speaker (or camera) switching without naming devices or opening
   System Settings. The pick persists until that target's device set changes,
   so auto-selection does not immediately undo it.
@@ -531,10 +530,9 @@ device-priority-sanitizer auto             # hidden test seam
 
 - `default.nix` — plain `swiftc -O -target arm64-apple-macos26.0` build (NOT
   SwiftPM, see above), minimal `.app` bundle (`Info.plist`, `LSUIElement`),
-  Raycast wrappers with
-  `@bash@`/`@cli@` placeholders (`reapply`, `cycle-output`, `cycle-input`,
-  `cycle-camera`, `configure`). The package source is a focused fileset
-  (`Sources/`, `raycast/`, `Info.plist`) — tests and docs must not change
+  no launcher wrappers (Raycast scripts were removed in 0.13.0; launchers
+  call the CLI directly). The package source is a focused fileset
+  (`Sources/`, `Info.plist`) — tests and docs must not change
   the package hash. Signing relies on the nixpkgs darwin toolchain's ad-hoc
   signature — no `/usr/bin/codesign` call; the bundle itself needs no
   signature because the launchd wrapper execs the binary directly. The
@@ -547,7 +545,7 @@ device-priority-sanitizer auto             # hidden test seam
   `autostart` (default `true`). It writes
   `~/Library/Application Support/device-priority-sanitizer/config.json`
   (store path passed as argv so a rebuild restarts the agent with new
-  config), installs the CLI + Raycast commands, and — when `autostart` —
+  config), installs the CLI, and — when `autostart` —
   runs the launchd agent (`RunAtLoad` + `KeepAlive`). launchd runs the app
   binary directly with `--config <store path>`; the old shell wrapper is
   gone because the app owns `agent.log` itself (see App lifecycle). With
@@ -561,17 +559,13 @@ device-priority-sanitizer auto             # hidden test seam
   to `/Applications` plus a `/usr/local/bin/device-priority-sanitizer`
   symlink, and emits a SHA-256 checksum. `packaging/component.plist`
   disables bundle relocation; `pkgbuild --min-os-version` plus the
-  distribution's volume check require macOS 26 (Tahoe). Raycast commands and
-  autostart are deliberately out of scope for the pkg — Login Items are the
+  distribution's volume check require macOS 26 (Tahoe). Autostart is
+  deliberately out of scope for the pkg — Login Items are the
   user-facing autostart path. CI (`.github/workflows/ci.yml`, `package`)
   installs the pkg on `macos-26` and exercises the CLI through the symlink;
   `.github/workflows/release.yml` publishes the pkg + checksum on `v*` tags.
-- The Raycast `set-output`/`set-input`/`set-camera` commands are **generated
-  in the HM module**, not shipped by the package: their static tier
-  dropdown must embed `cfg.outputs`/`cfg.inputs`/`cfg.cameras` titles
-  (`title` is required and must be unique per target; the module asserts
-  this). They call `set <target> --tier "$1"`. The `configure` command is
-  package-shipped (static; opens the config window via `config`).
+- Tier `title` is required and must be unique per target (the HM module
+  asserts this) because `set <target> --tier <title>` resolves tiers by title.
 
 ## Development
 
@@ -580,9 +574,9 @@ device-priority-sanitizer auto             # hidden test seam
   `bats`, `jq`, `nixfmt`, `shellcheck`, `shfmt`, `convco`, `nixd`, `git`,
   `gh`.
 - Hooks (git-hooks.nix, mirrored from the origin config repo): `nixfmt`,
-  `convco` (commit-msg), `shellcheck` + `shfmt` (scoped to `raycast/`,
-  `test/`, and `scripts/` with `types = []` + `--shell=bash` + `SC2239`
-  exclusion so the `@bash@` placeholder shebangs are handled). `swift-format` is deliberately
+  `convco` (commit-msg), `shellcheck` + `shfmt` (scoped to `test/` and
+  `scripts/` with `types = []` + `--shell=bash`, so `.bats` files are
+  covered). `swift-format` is deliberately
   a flake check, not a hook (Swift toolchain too heavy for every invocation).
 - Verification: `nix flake check` (builds package, runs `unit`, `cli`,
   `format`, and the pre-commit check) and `nix build .#default`. Quick

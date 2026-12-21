@@ -20,7 +20,6 @@ pkgs.stdenv.mkDerivation {
     root = ./.;
     fileset = lib.fileset.unions [
       ./Sources
-      ./raycast
       ./Info.plist
     ];
   };
@@ -53,15 +52,6 @@ pkgs.stdenv.mkDerivation {
     install -Dm 0755 build/device-priority-sanitizer $bundle/Contents/MacOS/device-priority-sanitizer
     install -Dm 0644 Info.plist $bundle/Contents/Info.plist
     printf 'APPL????' > $bundle/Contents/PkgInfo
-
-    # Raycast script commands delegating to the CLI.
-    for script in raycast/*; do
-      name=device-priority-sanitizer-$(basename $script)
-      install -Dm 0755 $script $out/bin/$name
-      substituteInPlace $out/bin/$name \
-        --replace-fail @bash@ ${pkgs.bash}/bin/bash \
-        --replace-fail @cli@ $out/bin/device-priority-sanitizer
-    done
 
     runHook postInstall
   '';

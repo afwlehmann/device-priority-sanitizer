@@ -321,7 +321,7 @@ func exactPattern(_ name: String) -> String {
     "^" + NSRegularExpression.escapedPattern(for: name) + "$"
 }
 
-/// Tier titles must stay unique (`set --tier`, Raycast dropdown): append
+/// Tier titles must stay unique (`set --tier` resolves by title): append
 /// ` (2)`, ` (3)`, … until the title is free.
 func uniqueTitle(_ name: String, existing: [String]) -> String {
     guard existing.contains(name) else { return name }

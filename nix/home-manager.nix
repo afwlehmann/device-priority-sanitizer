@@ -18,9 +18,8 @@ let
       title = lib.mkOption {
         type = lib.types.str;
         description = ''
-          Human-readable name of the tier, used by `set --tier` and as the
-          value in the generated Raycast dropdown. Must be unique per
-          direction.
+          Human-readable name of the tier, used by `set --tier`. Must be
+          unique per direction.
         '';
       };
 
@@ -78,86 +77,6 @@ let
   # Shared by the launchd definition and the !autostart activation guard.
   label = "${username}.device-priority-sanitizer";
 
-  # Raycast script command with a static tier dropdown. The tiers are known at
-  # build time (unlike the connected devices), so the argument data can be
-  # generated here; the CLI resolves the chosen tier to a concrete device at
-  # invocation time.
-  targetOptions = {
-    output = "outputs";
-    input = "inputs";
-    camera = "cameras";
-  };
-
-  targetLabels = {
-    output = "Output";
-    input = "Input";
-    camera = "Camera";
-  };
-
-  targetIcons = {
-    output = "🔊";
-    input = "🎙️";
-    camera = "🎥";
-  };
-
-  tierSetScript =
-    target:
-    let
-      entries = cfg.${targetOptions.${target}};
-      label = targetLabels.${target};
-      icon = targetIcons.${target};
-      argument = builtins.toJSON {
-        type = "dropdown";
-        placeholder = "Select ${target} tier";
-        data = map (entry: {
-          title = entry.title;
-          value = entry.title;
-        }) entries;
-      };
-    in
-    pkgs.writeShellScript "device-priority-sanitizer-set-${target}" ''
-      # @raycast.schemaVersion 1
-      # @raycast.title Device Priority: Set ${label}
-      # @raycast.mode silent
-      # @raycast.icon ${icon}
-      # @raycast.description Set the default ${target} device to the best connected device in a configured tier.
-      # @raycast.author Alexander Lehmann
-      # @raycast.packageName Device Priority Sanitizer
-      # @raycast.argument1 ${argument}
-
-      set -euo pipefail
-
-      exec ${pkg}/bin/device-priority-sanitizer set ${target} --tier "$1"
-    '';
-
-  allTargets = [
-    "output"
-    "input"
-    "camera"
-  ];
-
-  raycastCommands = [
-    {
-      name = "device-priority-sanitizer-reapply";
-      source = "${pkg}/bin/device-priority-sanitizer-reapply";
-    }
-    {
-      name = "device-priority-sanitizer-configure";
-      source = "${pkg}/bin/device-priority-sanitizer-configure";
-    }
-  ]
-  ++ (map (target: {
-    name = "device-priority-sanitizer-cycle-${target}";
-    source = "${pkg}/bin/device-priority-sanitizer-cycle-${target}";
-  }) allTargets)
-  # The set-<target> tier dropdown is only generated for managed targets —
-  # an empty tier list means the target is not auto-managed and has no tiers
-  # to offer.
-  ++ (map (target: {
-    name = "device-priority-sanitizer-set-${target}";
-    source = tierSetScript target;
-  }) (builtins.filter (target: cfg.${targetOptions.${target}} != [ ]) allTargets));
-
   # One-time migration from the audio-priority-sanitizer era: stops the old
   # launchd agent, removes its artifacts, and carries a *manual* (regular
   # file) config over to the new path. All steps are idempotent and tolerate
@@ -189,7 +108,7 @@ let
 in
 {
   options.services.device-priority-sanitizer = {
-    enable = lib.mkEnableOption "the device priority sanitizer (menubar app, CLI, Raycast commands)";
+    enable = lib.mkEnableOption "the device priority sanitizer (menubar app and CLI)";
 
     package = lib.mkOption {
       type = lib.types.package;
@@ -206,8 +125,7 @@ in
       description = ''
         Install and load the launchd agent so the menubar app starts at
         login and is kept alive (RunAtLoad + KeepAlive). When `false`, the
-        module still installs the CLI, the Raycast commands, and the config
-        symlink, but nothing is launched automatically — start the app on
+        module still installs the CLI and the config symlink, but nothing is launched automatically — start the app on
         demand with `device-priority-sanitizer start` (unsupervised), and
         stop it with `stop` or the Quit menu item.
       '';
@@ -341,36 +259,25 @@ in
         assertion =
           lib.all (entry: entry.title != "") cfg.outputs
           && lib.length (lib.unique (map (entry: entry.title) cfg.outputs)) == lib.length cfg.outputs;
-        message = "services.device-priority-sanitizer.outputs must have unique, non-empty `title` values (titles are the Raycast tier dropdown values); it may be empty to leave the output unmanaged.";
+        message = "services.device-priority-sanitizer.outputs must have unique, non-empty `title` values (`set --tier` resolves tiers by title); it may be empty to leave the output unmanaged.";
       }
       {
         assertion =
           lib.all (entry: entry.title != "") cfg.inputs
           && lib.length (lib.unique (map (entry: entry.title) cfg.inputs)) == lib.length cfg.inputs;
-        message = "services.device-priority-sanitizer.inputs must have unique, non-empty `title` values (titles are the Raycast tier dropdown values); it may be empty to leave the input unmanaged.";
+        message = "services.device-priority-sanitizer.inputs must have unique, non-empty `title` values (`set --tier` resolves tiers by title); it may be empty to leave the input unmanaged.";
       }
       {
         assertion =
           lib.all (entry: entry.title != "") cfg.cameras
           && lib.length (lib.unique (map (entry: entry.title) cfg.cameras)) == lib.length cfg.cameras;
-        message = "services.device-priority-sanitizer.cameras must have unique, non-empty `title` values (titles are the Raycast tier dropdown values); it may be empty to leave the camera unmanaged.";
+        message = "services.device-priority-sanitizer.cameras must have unique, non-empty `title` values (`set --tier` resolves tiers by title); it may be empty to leave the camera unmanaged.";
       }
     ];
 
     home.packages = [ pkg ];
 
-    home.file = {
-      "Library/Application Support/device-priority-sanitizer/config.json".source = configJson;
-    }
-    // (builtins.listToAttrs (
-      map (command: {
-        name = "Applications/${command.name}";
-        value = {
-          executable = true;
-          source = command.source;
-        };
-      }) raycastCommands
-    ));
+    home.file."Library/Application Support/device-priority-sanitizer/config.json".source = configJson;
 
     home.activation.devicePrioritySanitizerMigration = lib.hm.dag.entryAfter [
       "writeBoundary"

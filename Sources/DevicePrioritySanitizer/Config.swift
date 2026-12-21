@@ -28,9 +28,8 @@ func defaultConfigPath() -> String {
 struct PriorityEntry: Codable, Equatable, Sendable {
     let match: String
     let symbol: String
-    /// Human-readable tier name, used by `set --tier` and by the generated
-    /// Raycast dropdown. Optional for backward compatibility with configs
-    /// written before tier selection existed.
+    /// Human-readable tier name, used by `set --tier`. Optional for backward
+    /// compatibility with configs written before tier selection existed.
     var title: String? = nil
 }
 

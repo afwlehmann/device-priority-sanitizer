@@ -104,8 +104,12 @@ Runtime state under
 If you already use Nix, the flake also exposes a Home Manager module
 (`homeManagerModules.default`) that installs the same app/CLI and, when
 autostart is enabled, a launchd agent. Use either the installer **or** the
-Home Manager module — not both: the config path is shared. The Home Manager
-module also installs Raycast script commands; the installer does not.
+Home Manager module — not both: the config path is shared.
+
+Hotkey launchers (Raycast, Shortcuts, skhd, …) can call the CLI directly, for
+example `device-priority-sanitizer cycle output`, `reapply`, or
+`set output --tier Headset`. Earlier releases shipped ready-made Raycast
+script commands; they were removed in 0.13.0 in favor of the plain CLI.
 
 ## CLI
 
