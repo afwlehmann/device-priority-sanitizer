@@ -4,7 +4,7 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 app_name="Device Priority Sanitizer"
-bundle_id="alex.device-priority-sanitizer"
+bundle_id="io.github.afwlehmann.device-priority-sanitizer"
 program_name="device-priority-sanitizer"
 version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$root/Info.plist")"
 

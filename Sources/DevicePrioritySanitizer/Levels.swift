@@ -81,7 +81,7 @@ func defaultLevelsPath() -> String {
 /// Distributed notification posted after a CLI levels write on the default
 /// path (never for an overridden `--levels`), so a running agent refreshes
 /// its menu — same contract as `stateChanged`.
-let levelsChangedNotificationName = Notification.Name("alex.device-priority-sanitizer.levelsChanged")
+let levelsChangedNotificationName = Notification.Name("io.github.afwlehmann.device-priority-sanitizer.levelsChanged")
 
 func currentTimestamp() -> String {
     ISO8601DateFormatter().string(from: Date())

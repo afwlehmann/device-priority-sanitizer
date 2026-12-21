@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
   <key>CFBundleIdentifier</key>
-  <string>alex.device-priority-sanitizer</string>
+  <string>io.github.afwlehmann.device-priority-sanitizer</string>
   <key>CFBundleName</key>
   <string>Device Priority Sanitizer</string>
   <key>CFBundleExecutable</key>

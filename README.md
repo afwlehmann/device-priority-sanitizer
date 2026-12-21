@@ -92,7 +92,7 @@ Uninstall:
 device-priority-sanitizer stop
 sudo rm -rf "/Applications/Device Priority Sanitizer.app"
 sudo rm -f /usr/local/bin/device-priority-sanitizer
-sudo pkgutil --forget alex.device-priority-sanitizer
+sudo pkgutil --forget io.github.afwlehmann.device-priority-sanitizer
 ```
 
 Runtime state under

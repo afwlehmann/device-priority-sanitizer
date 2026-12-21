@@ -29,7 +29,7 @@ enum RowPayload: Sendable {
     case device(uid: String)
     case tier(index: Int)
 
-    static let pasteboardType = NSPasteboard.PasteboardType("alex.device-priority-sanitizer.row")
+    static let pasteboardType = NSPasteboard.PasteboardType("io.github.afwlehmann.device-priority-sanitizer.row")
 
     static func write(_ payload: RowPayload, to pasteboard: NSPasteboard) {
         pasteboard.clearContents()

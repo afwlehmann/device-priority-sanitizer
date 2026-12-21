@@ -208,7 +208,7 @@ func runRegressionTests() {
     // MARK: launchd label
 
     run("only plain reverse-DNS style labels are accepted for launchctl targets") {
-        for good in ["alex.device-priority-sanitizer", "bats.device-priority-sanitizer", "a_b.c-d.1"] {
+        for good in ["io.github.afwlehmann.device-priority-sanitizer", "bats.device-priority-sanitizer", "a_b.c-d.1"] {
             try check(isValidLaunchdLabel(good), "\(good) should be valid")
         }
         for bad in ["", "-flag", "a/b", "gui/501/x", "a b", "a;b", "a$(b)", "ä.b"] {
