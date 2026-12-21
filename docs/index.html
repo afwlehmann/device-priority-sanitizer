@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Device Priority Sanitizer — the right speaker, mic and camera, automatically</title>
+    <meta
+      name="description"
+      content="A native macOS menubar app and CLI that keeps your default speaker, microphone and camera on the highest-priority device available."
+    />
+    <meta property="og:title" content="Device Priority Sanitizer" />
+    <meta
+      property="og:description"
+      content="Ordered priority tiers for speaker, microphone and camera on macOS. Native menubar app plus a scriptable CLI."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <nav>
+      <div class="wrap">
+        <a class="brand" href="#top">Device Priority Sanitizer</a>
+        <ul>
+          <li><a href="#features">Features</a></li>
+          <li><a href="#install">Install</a></li>
+          <li><a href="#cli">CLI</a></li>
+          <li><a href="https://github.com/afwlehmann/device-priority-sanitizer">GitHub</a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <header class="hero" id="top">
+      <div class="wrap">
+        <div>
+          <span class="badge">macOS 26 · Apple Silicon</span>
+          <h1>The right device, <span>every time you plug in.</span></h1>
+          <p class="lead">
+            macOS has no priority list for audio and video devices, so defaults drift whenever something connects or
+            disconnects. Device Priority Sanitizer keeps your speaker, microphone and camera on the best device you
+            have — automatically, and independently for each.
+          </p>
+          <div class="cta">
+            <a class="btn primary" href="https://github.com/afwlehmann/device-priority-sanitizer/releases/latest"
+              >Download for macOS</a
+            >
+            <a class="btn secondary" href="https://github.com/afwlehmann/device-priority-sanitizer">View on GitHub</a>
+          </div>
+          <p class="note">Free and open source (MIT). The installer is unsigned — see the install notes below.</p>
+        </div>
+        <div class="shot">
+          <img
+            src="menubar.png"
+            alt="The Device Priority Sanitizer menubar menu with speaker, microphone and camera submenus, saved volume sliders, and cycle and reapply actions"
+            width="397"
+            height="530"
+          />
+        </div>
+      </div>
+    </header>
+
+    <section id="why">
+      <div class="wrap cols">
+        <div>
+          <h2>Why this exists</h2>
+          <p class="sub">
+            You plug in your headset, join a call — and the other side hears your laptop's built-in microphone. Sound
+            to the monitor speakers instead of your AirPods. A virtual camera from last week's screen recording is
+            still selected.
+          </p>
+          <p>
+            macOS remembers <em>one</em> default per kind of device and changes it by its own rules: whatever
+            connected last, or whatever you picked once. There is no way to say <strong>“my headset beats my speakers
+            beat the built-in ones”</strong>, so you end up fixing it by hand in System Settings, again and again.
+          </p>
+        </div>
+        <div>
+          <h3>The fix is a priority list</h3>
+          <p>
+            Tell the app once which devices you prefer, in order. From then on it does the clicking for you: the best
+            device that is actually connected is always the default — for the speaker, the microphone and the
+            camera, each on its own.
+          </p>
+          <p>
+            It stays out of the way: it is a small native menubar app, needs no accounts or network, never opens a
+            camera, and leaves virtual and AirPlay devices alone unless you choose them yourself.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="alt" id="features">
+      <div class="wrap">
+        <h2>Priorities, not guesswork</h2>
+        <p class="sub">
+          Define ordered tiers per target. The first connected device wins — and stays put until the device set changes.
+        </p>
+        <div class="grid">
+          <div class="card">
+            <div class="ico">🎚️</div>
+            <h3>Ordered priority tiers</h3>
+            <p>Headset before speaker before built-in. Name-matching rules, edited by drag and drop.</p>
+          </div>
+          <div class="card">
+            <div class="ico">🔀</div>
+            <h3>Three independent targets</h3>
+            <p>Output, input and camera each have their own list and react only to their own device set.</p>
+          </div>
+          <div class="card">
+            <div class="ico">⚡</div>
+            <h3>Automatic re-evaluation</h3>
+            <p>Applied at login and whenever devices connect or disconnect — debounced, no flicker.</p>
+          </div>
+          <div class="card">
+            <div class="ico">🧘</div>
+            <h3>Stable within a tier</h3>
+            <p>Several equivalent headsets never churn into each other; the current one is kept.</p>
+          </div>
+          <div class="card">
+            <div class="ico">✋</div>
+            <h3>Manual picks persist</h3>
+            <p>Choose a device yourself and it stays until that target's device set changes again.</p>
+          </div>
+          <div class="card">
+            <div class="ico">🛡️</div>
+            <h3>Synthetic devices left alone</h3>
+            <p>Virtual, aggregate, AirPlay and Desk View devices are recognised and never auto-selected.</p>
+          </div>
+          <div class="card">
+            <div class="ico">🔊</div>
+            <h3>Saved volume per device</h3>
+            <p>Remember a level for each device and restore it whenever the device is activated.</p>
+          </div>
+          <div class="card">
+            <div class="ico">💻</div>
+            <h3>Lid-aware</h3>
+            <p>With the lid closed, built-in mic and camera are skipped and the next tier takes over.</p>
+          </div>
+          <div class="card">
+            <div class="ico">🔔</div>
+            <h3>Sound effects follow</h3>
+            <p>Alerts and beeps play on the active speaker, just like in System Settings.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="how">
+      <div class="wrap cols">
+        <div>
+          <h2>How it works</h2>
+          <p class="sub">
+            Everything lives in the menubar. A configuration window lets you build your priority lists visually — or
+            drive it all from the CLI.
+          </p>
+          <ol class="steps">
+            <li><strong>Install</strong> the app and open <em>Configure Devices…</em> from the menubar.</li>
+            <li><strong>Drag</strong> connected devices into the priority list and order them.</li>
+            <li><strong>Done.</strong> The best available device is selected whenever your setup changes.</li>
+          </ol>
+        </div>
+        <div>
+          <h3>Camera support</h3>
+          <p>
+            Cameras follow the macOS system-preferred camera. Apps set to <em>System Default</em> — FaceTime, Safari,
+            and Zoom, Slack or Teams in default mode — pick the choice up automatically. Apps with their own pinned
+            camera picker keep their own selection.
+          </p>
+          <h3>A global off switch</h3>
+          <p>
+            Pause prioritization from the menubar or with <code>device-priority-sanitizer disable</code>. Manual
+            <code>set</code> and <code>cycle</code> keep working, and nothing is ever restored behind your back.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="alt" id="install">
+      <div class="wrap">
+        <h2>Installed in a minute</h2>
+        <p class="sub">Three steps, no terminal required. Needs macOS 26 (Tahoe) or newer on Apple Silicon.</p>
+        <div class="grid">
+          <div class="card">
+            <div class="ico">1️⃣</div>
+            <h3>Download</h3>
+            <p>
+              Grab <code>DevicePrioritySanitizer-&lt;version&gt;.pkg</code> from the
+              <a href="https://github.com/afwlehmann/device-priority-sanitizer/releases/latest">latest release</a>.
+            </p>
+          </div>
+          <div class="card">
+            <div class="ico">2️⃣</div>
+            <h3>Run the installer</h3>
+            <p>
+              Double-click the package. It installs the app to <code>/Applications</code> and the
+              <code>device-priority-sanitizer</code> command to <code>/usr/local/bin</code>.
+            </p>
+          </div>
+          <div class="card">
+            <div class="ico">3️⃣</div>
+            <h3>Open and configure</h3>
+            <p>
+              Launch the app, choose <em>Configure Devices…</em> in the menubar and drag your devices into order. Add
+              it to <strong>Login Items</strong> to start it at login.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="install-details">
+      <div class="wrap cols">
+        <div>
+          <h2>Good to know</h2>
+          <p class="note">
+            The installer is unsigned: on first launch use <em>System Settings → Privacy &amp; Security → Open Anyway</em>.
+            The checksum detects a corrupted download; it is not proof of authenticity. Prefer building from source if
+            you want stronger assurance.
+          </p>
+        </div>
+        <div>
+          <h3>Verify the download</h3>
+          <pre><code>shasum -a 256 -c \
+  DevicePrioritySanitizer-&lt;version&gt;.pkg.sha256</code></pre>
+          <h3>Nix &amp; Home Manager</h3>
+          <pre><code>nix build github:afwlehmann/device-priority-sanitizer
+
+# or use homeManagerModules.default
+# for a declarative config + launchd agent</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="alt" id="cli">
+      <div class="wrap">
+        <h2>Scriptable from the terminal</h2>
+        <p class="sub">
+          The same binary is a full CLI — ideal for hotkeys in Raycast, Shortcuts, skhd or any launcher.
+        </p>
+        <div class="cols">
+          <pre><code>device-priority-sanitizer list [output|input|camera]
+device-priority-sanitizer current output
+device-priority-sanitizer set output "Jabra"
+device-priority-sanitizer set output --tier Headset
+device-priority-sanitizer cycle output
+device-priority-sanitizer reapply
+device-priority-sanitizer enable | disable
+device-priority-sanitizer volume save output
+device-priority-sanitizer config</code></pre>
+          <table>
+            <tr>
+              <td><code>set</code></td>
+              <td>Exact name first, then case-insensitive substring; ambiguity lists candidates.</td>
+            </tr>
+            <tr>
+              <td><code>set --tier</code></td>
+              <td>Best connected device of a configured tier — same rules as auto-selection.</td>
+            </tr>
+            <tr>
+              <td><code>cycle</code></td>
+              <td>Next managed device in menu order. Perfect for a headset ↔ speaker hotkey.</td>
+            </tr>
+            <tr>
+              <td><code>reapply</code></td>
+              <td>Force the configured priority right now.</td>
+            </tr>
+            <tr>
+              <td><code>volume</code></td>
+              <td>Get, set, save and clear per-device levels.</td>
+            </tr>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <div class="wrap">
+        <span>MIT licensed · © Alexander Lehmann</span>
+        <span>
+          <a href="https://github.com/afwlehmann/device-priority-sanitizer">Source</a> ·
+          <a href="https://github.com/afwlehmann/device-priority-sanitizer/releases">Releases</a> ·
+          <a href="https://github.com/afwlehmann/device-priority-sanitizer/issues">Issues</a>
+        </span>
+      </div>
+    </footer>
+  </body>
+</html>

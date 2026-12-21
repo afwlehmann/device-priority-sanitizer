@@ -564,6 +564,11 @@ device-priority-sanitizer auto             # hidden test seam
   user-facing autostart path. CI (`.github/workflows/ci.yml`, `package`)
   installs the pkg on `macos-26` and exercises the CLI through the symlink;
   `.github/workflows/release.yml` publishes the pkg + checksum on `v*` tags.
+- `docs/` is the static project site (`index.html`, `style.css`, the
+  `menubar.png` screenshot, `.nojekyll`): plain HTML/CSS, no build step, no
+  external requests. GitHub Pages serves it from the `main` branch `/docs`
+  folder (Settings → Pages); it is outside the package fileset, so it never
+  changes the package hash. Keep its feature/CLI claims in sync with README.
 - Tier `title` is required and must be unique per target (the HM module
   asserts this) because `set <target> --tier <title>` resolves tiers by title.
 
