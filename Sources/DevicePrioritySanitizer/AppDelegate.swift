@@ -21,6 +21,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var configWindow: ConfigWindowController?
     private var configReloadTimer: Timer?
     private var logRotationTimer: Timer?
+    private var lidDebounceTimer: Timer?
+    private var lidObservers: [NSObjectProtocol] = []
+    private var lastLidClosed = false
     private struct RegisteredListener {
         let address: AudioObjectPropertyAddress
         let block: AudioObjectPropertyListenerBlock
@@ -148,6 +151,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         registerStateObserver()
         registerConfigObserver()
         registerLevelsObserver()
+        lastLidClosed = source.lidClosed()
+        registerLidObserver()
         reloadAndApply(initial: true)
     }
 
@@ -441,6 +446,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: State transitions
 
+    private func registerLidObserver() {
+        let handle: (Notification) -> Void = { [weak self] _ in self?.lidEventObserved() }
+        lidObservers.append(
+            NotificationCenter.default.addObserver(
+                forName: NSApplication.didChangeScreenParametersNotification,
+                object: nil,
+                queue: .main,
+                using: handle
+            )
+        )
+        for name in [
+            NSWorkspace.willSleepNotification,
+            NSWorkspace.didWakeNotification,
+            NSWorkspace.screensDidSleepNotification,
+            NSWorkspace.screensDidWakeNotification,
+        ] {
+            lidObservers.append(
+                NSWorkspace.shared.notificationCenter.addObserver(
+                    forName: name,
+                    object: nil,
+                    queue: .main,
+                    using: handle
+                )
+            )
+        }
+    }
+
+    /// Lid/display/wake events do not carry the state itself: coalesce their
+    /// bursts, then compare the freshly read lid state against the last seen
+    /// one. A transition re-runs auto-selection for the lid-affected targets
+    /// even when CoreAudio's device set stayed the same.
+    private func lidEventObserved() {
+        lidDebounceTimer?.invalidate()
+        lidDebounceTimer = Timer.scheduledTimer(
+            withTimeInterval: config.debounceInterval,
+            repeats: false
+        ) { [weak self] _ in
+            self?.lidStateMayHaveChanged()
+        }
+    }
+
+    private func lidStateMayHaveChanged() {
+        let lidClosed = source.lidClosed()
+        guard lidClosed != lastLidClosed else { return }
+        lastLidClosed = lidClosed
+        logStderr("lid state changed — re-evaluating lid-affected targets")
+        reloadAndApply(initial: false, lidChanged: true)
+    }
+
     private func deviceListChanged() {
         debounceTimer?.invalidate()
         debounceTimer = Timer.scheduledTimer(
@@ -468,15 +522,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         reloadAndApply(initial: false)
     }
 
-    private func reloadAndApply(initial: Bool) {
+    private func reloadAndApply(initial: Bool, lidChanged: Bool = false) {
         devices = source.allDevices()
         let currentSets = deviceSets(devices)
-        let toApply = targetsToApply(previous: previousSets, current: currentSets, initial: initial)
+        let toApply = targetsToApply(
+            previous: previousSets,
+            current: currentSets,
+            initial: initial,
+            lidChanged: lidChanged
+        )
         previousSets = currentSets
         toApply.forEach(applyAuto(target:))
-        // Covers startup, config reloads, device-set changes, and service
-        // restarts — CoreAudio drops volume listeners when coreaudiod
-        // restarts, and a changed device set may have changed the defaults.
+        // Covers startup, config reloads, device-set changes, service
+        // restarts, and lid transitions — CoreAudio drops volume listeners
+        // when coreaudiod restarts, and a changed device set or lid state may
+        // have changed the defaults.
         refreshVolumeListeners()
         refreshMenu()
     }

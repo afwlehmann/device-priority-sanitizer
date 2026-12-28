@@ -21,7 +21,10 @@ Device Priority Sanitizer adds:
   speaker before built-in)
 - **Fully independent targets** — output, input, and camera each have their
   own priority list and device set
-- **Automatic re-evaluation** whenever the connected device set changes
+- **Automatic re-evaluation** whenever the connected device set changes or
+  the lid state flips (input and camera only)
+- **Lid-aware input and camera** — with the lid closed, built-in mic and
+  camera are skipped and the next tier takes over
 - **Stability within a tier** — equivalent devices (several headsets) never
   churn into each other
 - **Manual overrides that persist** — a manual pick stays until that target's
@@ -40,11 +43,12 @@ Device Priority Sanitizer adds:
 ## How it works
 
 Define ordered tiers as name-matching rules per target. On startup and
-whenever the connected device set changes, the app selects the
-highest-priority connected device for each target and applies it — including
-the sound-effects device for output. Manual picks (`set`, `cycle`) are
-respected until that target's device set changes again; `reapply` forces the
-configured priority at any time.
+whenever the connected device set changes — or the lid opens/closes for the
+lid-affected targets — the app selects the highest-priority connected device
+for each target and applies it, including the sound-effects device for
+output. Manual picks (`set`, `cycle`) are respected until that target's
+device set changes again; `reapply` forces the configured priority at any
+time.
 
 ## Installation
 

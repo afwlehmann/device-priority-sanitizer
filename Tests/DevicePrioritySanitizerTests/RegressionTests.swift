@@ -73,6 +73,22 @@ func runRegressionTests() {
             "a headset is both an output and an input")
     }
 
+    run("a lid transition applies input and camera, never output") {
+        let sets = deviceSets(Fixtures.devices())
+        try expectEqual(
+            targetsToApply(previous: sets, current: sets, initial: false, lidChanged: true),
+            [.input, .camera],
+            "the lid affects exactly the built-in microphone and camera")
+        try expectEqual(
+            targetsToApply(previous: sets, current: sets, initial: false, lidChanged: false), [],
+            "no transition, no device-set change — nothing applies")
+        let withoutSpeaker = deviceSets(Fixtures.devices().filter { $0.uid != "spk" })
+        try expectEqual(
+            targetsToApply(previous: sets, current: withoutSpeaker, initial: false, lidChanged: true),
+            [.output, .input, .camera],
+            "a simultaneous output-set change keeps its own trigger")
+    }
+
     // MARK: Executing a plan
 
     run("activations are only the entries that switch to a different device") {

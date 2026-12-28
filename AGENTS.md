@@ -100,8 +100,11 @@ via plain `swiftc`.
     true; `false` = strict top tier). Output is unaffected (speakers work in
     clamshell). Evaluated at each auto/`reapply` pass only — manual picks
     (`set`, `set --tier`, `cycle`, menu) are explicit user choices and ignore
-    the lid. There is no lid-change listener — a lid event that does not
-    alter CoreAudio's device set is picked up on the next pass.
+    the lid. A lid transition itself is observed by the agent: display
+    configuration changes and sleep/wake notifications are debounced, the
+    state is re-read, and a genuine open↔closed transition re-runs
+    auto-selection for input and camera — even when CoreAudio's device set
+    did not change.
   - **Per-target switch**: an empty tier list *is* the "not managed" state —
     auto-selection and `reapply` skip the target, the UI shows a
     "Not auto-managed" row. No separate boolean.
@@ -431,7 +434,9 @@ switch).
 - `--menu-text` renders the dropdown as deterministic text (submenus, ✓
   markers, symbol per device, excluded-current info row).
 - `auto` (hidden) models the GUI's automatic path — list change → per-target
-  apply, honoring the excluded-current guard.
+  apply, honoring the excluded-current guard. The lid seam is fixture data;
+  the live lid-transition listener is an AppKit effect and is verified
+  manually.
 
 ## Tests
 

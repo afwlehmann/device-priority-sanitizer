@@ -13,13 +13,20 @@ func deviceSets(_ devices: [MediaDevice]) -> [Target: Set<String>] {
 /// The targets auto-selection must run for in this pass: all of them at agent
 /// start / config reload (`initial`), otherwise only those whose own device
 /// set changed — a manual pick persists until its target's set changes, and
-/// output, input and camera are fully independent.
+/// output, input and camera are fully independent. A lid transition makes the
+/// built-in microphone/camera unusable without changing CoreAudio's device
+/// set, so it adds exactly the lid-affected targets (never output).
 func targetsToApply(
     previous: [Target: Set<String>],
     current: [Target: Set<String>],
-    initial: Bool
+    initial: Bool,
+    lidChanged: Bool = false
 ) -> [Target] {
-    Target.allCases.filter { initial || previous[$0] != current[$0] }
+    Target.allCases.filter { target in
+        initial
+            || previous[target] != current[target]
+            || (lidChanged && target != .output)
+    }
 }
 
 /// Priority selection and symbol resolution. Pure: all functions are total
